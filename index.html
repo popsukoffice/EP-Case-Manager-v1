@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EP Case Manager - popsUK</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #eef2f7; color: #1a202c; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #1e3a5f 0%, #2d5490 100%); color: white; padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 3px 12px rgba(0,0,0,0.25); }
+        .header-actions { display: flex; gap: 0.6rem; }
+        .btn { padding: 0.45rem 1rem; border-radius: 7px; border: none; cursor: pointer; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem; transition: 0.2s; }
+        .btn-primary { background: #3b82f6; color: white; }
+        .btn-success { background: #10b981; color: white; }
+        .btn-ghost { background: rgba(255,255,255,0.13); color: white; border: 1px solid rgba(255,255,255,0.25); }
+        .btn-outline { background: white; color: #374151; border: 1px solid #d1d5db; }
+        .btn-danger { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; }
+        .btn-info { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+        .btn-magic { background: #8b5cf6; color: white; }
+        
+        .filter-bar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .filter-btn { padding: 4px 10px; font-size: 0.7rem; border-radius: 20px; border: 1px solid #cbd5e1; background: white; cursor: pointer; transition: 0.2s; }
+        .filter-btn.active { background: #1e3a5f; color: white; border-color: #1e3a5f; }
+
+        .search-container { padding: 1rem 2rem 0 2rem; max-width: 1440px; margin: 0 auto; }
+        .search-input { width: 100%; padding: 0.8rem 1rem; border-radius: 10px; border: 1.5px solid #d1d5db; font-size: 0.9rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+        .calendar-container { background: white; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.75rem; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        .calendar-layout { display: grid; grid-template-columns: 1fr 220px; gap: 20px; }
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        .calendar-day { min-height: 85px; border: 1px solid #edf2f7; border-radius: 4px; padding: 4px; font-size: 0.7rem; background: #f8fafc; overflow-y: auto; }
+        .calendar-day.today { border: 2px solid #3b82f6; background: #eff6ff; }
+        
+        .event-normal { background: #3b82f6 !important; }
+        .event-warning { background: #f59e0b !important; }
+        .event-critical { background: #ef4444 !important; }
+        
+        .calendar-event { font-size: 0.6rem; color: white; padding: 3px 5px; border-radius: 3px; margin-top: 3px; cursor: pointer; white-space: normal; line-height: 1.2; word-break: break-word; }
+        
+        .stats-tile { background: #f1f5f9; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; }
+        .stats-title { font-size: 0.65rem; font-weight: 800; text-transform: uppercase; color: #475569; margin-bottom: 8px; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
+        .stat-row { display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 5px; color: #1e293b; }
+        .stat-val { font-weight: 800; color: #1e3a5f; }
+
+        .tabs { background: white; border-bottom: 2px solid #e5e7eb; padding: 0 2rem; display: flex; }
+        .tab { padding: 0.9rem 1.4rem; cursor: pointer; font-weight: 600; color: #6b7280; border-bottom: 3px solid transparent; }
+        .tab.active { color: #1e3a5f; border-bottom-color: #1e3a5f; }
+        
+        .main { padding: 1rem 2rem; max-width: 1440px; margin: 0 auto; }
+        .case-card { background: white; border-radius: 11px; padding: 1.25rem; margin-bottom: 0.75rem; border-left: 5px solid #3b82f6; cursor: pointer; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); position: relative; overflow: hidden; }
+        .case-card.completed-card { opacity: 0.8; border-left: 5px solid #94a3b8; background: #f8fafc !important; }
+        
+        .progress-container { width: 100%; height: 4px; background: #edf2f7; position: absolute; bottom: 0; left: 0; }
+        .progress-fill { height: 100%; background: #10b981; transition: width 0.4s ease; }
+
+        .dash-card-info { font-size: 0.8rem; color: #4a5568; line-height: 1.4; margin-top: 4px; }
+        .q-status-bar { display: flex; gap: 8px; margin-top: 6px; font-size: 0.68rem; font-weight: bold; }
+        .q-pill { padding: 2px 6px; border-radius: 4px; border: 1px solid transparent; }
+        .q-pill.missing { background: #fff1f2; color: #e11d48; border-color: #fecdd3; }
+        .q-pill.received { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+        .q-pill.sent { background: #fefce8; color: #854d0e; border-color: #fef08a; }
+
+        .countdown-badge { font-size: 0.75rem; font-weight: bold; padding: 4px 8px; border-radius: 5px; margin-top: 5px; display: inline-block; }
+        .cd-remaining { background: #dbeafe; color: #1e40af; }
+        .cd-overdue { background: rgba(239, 68, 68, 0.1); color: #b91c1c; border: 1px solid rgba(239, 68, 68, 0.3); }
+        
+        .group-header { background: #1e3a5f; color: white; padding: 8px 15px; border-radius: 8px; margin: 20px 0 10px 0; font-size: 0.9rem; font-weight: bold; }
+        .completed-header { background: #64748b; margin-top: 40px; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 100; display: flex; justify-content: center; padding: 2rem; overflow-y: auto; }
+        .modal { background: #f0f7ff; border-radius: 14px; width: 100%; max-width: 1150px; height: fit-content; margin-bottom: 2rem; border: 1px solid #d0e1f9; }
+        .modal-body { padding: 2rem; }
+        .form-section { margin-bottom: 1.2rem; background: white; padding: 1.2rem; border-radius: 10px; border: 1px solid #e2e8f0; }
+        .form-section-title { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: #1e3a5f; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.4rem; margin-bottom: 1rem; }
+        .form-row-line { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+        .form-group { display: flex; flex-direction: column; gap: 0.3rem; }
+        .form-group label { font-weight: bold; color: #1e3a5f; font-size: 0.75rem; }
+        input, select, textarea { padding: 0.6rem; border: 1.5px solid #d1d5db; border-radius: 8px; font-size: 0.85rem; }
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 15px; margin-top: 5px; }
+        .checkbox-item { display: flex; align-items: center; gap: 5px; font-size: 0.8rem; font-weight: bold; color: #1e3a5f; cursor: pointer; }
+        .checkbox-item input { width: auto; margin: 0; cursor: pointer; }
+        .hidden { display: none !important; }
+
+        .log-entry { background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px; border-radius: 8px; margin-bottom: 10px; position: relative; }
+        .log-meta { font-size: 0.7rem; color: #64748b; margin-bottom: 5px; font-weight: bold; display: flex; justify-content: space-between; }
+        .log-text { font-size: 0.85rem; white-space: pre-wrap; }
+        .btn-edit-log { font-size: 0.65rem; color: #3b82f6; background: none; border: none; cursor: pointer; text-decoration: underline; }
+        .auto-info { background: #f1f5f9; padding: 8px; border-radius: 6px; font-size: 0.75rem; color: #475569; font-weight: bold; border: 1px solid #cbd5e1; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>🏆 EP Case Manager</h1>
+        <div style="font-size: 0.7rem; opacity: 0.85;">a Positive Outcomes Psychology Services product - popsUKoffice@gmail.com</div>
+    </div>
+    <div class="header-actions">
+        <button class="btn btn-ghost" onclick="exportToExcel()">📥 Export Excel</button>
+        <button class="btn btn-ghost" onclick="openSettings()">⚙️ Settings & Finance</button>
+        <button class="btn btn-success" onclick="openCaseForm(null)">＋ New Case</button>
+    </div>
+</div>
+
+<div class="tabs">
+    <div class="tab active" id="tab-dashboard" onclick="switchTab('dashboard')">📋 Dashboard</div>
+    <div class="tab" id="tab-cases" onclick="switchTab('cases')">📁 All Cases</div>
+</div>
+
+<div class="search-container">
+    <input type="text" id="global-search" class="search-input" placeholder="🔍 Search records..." onkeyup="handleSearch()">
+    <div class="filter-bar" id="quick-filters">
+        <button class="filter-btn active" id="filter-all" onclick="applyFilter('all', this)">All Cases</button>
+        <button class="filter-btn" id="filter-paperwork" onclick="applyFilter('paperwork', this)">📋 Missing Paperwork</button>
+        <button class="filter-btn" id="filter-drafting" onclick="applyFilter('drafting', this)">✍️ Drafting Phase</button>
+        <button class="filter-btn" id="filter-unpaid" onclick="applyFilter('unpaid', this)">💰 Unpaid Only</button>
+    </div>
+</div>
+
+<div class="main">
+    <div id="view-dashboard">
+        <div class="calendar-container">
+            <div class="calendar-layout">
+                <div>
+                    <div class="calendar-header">
+                        <button class="btn btn-outline" onclick="moveCalendar(-30)">◀ Prev</button>
+                        <h3 style="font-size: 0.75rem; text-transform: uppercase;">60 Day Timeline</h3>
+                        <button class="btn btn-outline" onclick="moveCalendar(30)">Next ▶</button>
+                    </div>
+                    <div class="calendar-grid" id="calendar-body"></div>
+                </div>
+                <div class="stats-tile" id="stats-panel">
+                    <div class="stats-title">Workload Stats</div>
+                    <div id="stats-content"></div>
+                </div>
+            </div>
+        </div>
+        <div id="active-dashboard-content"></div>
+        <div id="completed-dashboard-content"></div>
+    </div>
+    <div id="view-cases" class="hidden">
+        <div id="cases-grouped-list"></div>
+    </div>
+</div>
+
+<div id="case-modal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-body">
+            <input type="hidden" id="f-id">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <div>
+                    <h2 style="color: #1e3a5f;">Case Management</h2>
+                    <div id="last-mod-display" style="font-size: 0.65rem; color: #64748b; font-weight: bold; margin-top: 2px;"></div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-info" onclick="copyCaseToClipboard()">📋 Copy Info</button>
+                    <button class="btn btn-outline" onclick="clearCaseRecord()">🧹 Clear Record</button>
+                </div>
+            </div>
+
+            <div class="form-section" style="background: #fdf4ff; border: 1.5px dashed #d8b4fe;">
+                <div class="form-section-title" style="color: #7e22ce; border-bottom-color: #d8b4fe;">✨ Magic Paste (Auto-Fill)</div>
+                <div style="display: flex; gap: 10px;">
+                    <textarea id="magic-paste-box" style="flex: 1; height: 60px; font-size: 0.75rem;" placeholder="Paste raw referral text here..."></textarea>
+                    <button class="btn btn-magic" onclick="parseMagicPaste()">Auto-Fill Form</button>
+                </div>
+            </div>
+            
+            <div class="form-section">
+                <div class="form-section-title">📋 Child Details</div>
+                <div class="form-row-line">
+                    <div class="form-group"><label>Child Name</label><input type="text" id="f-name"></div>
+                    <div class="form-group"><label>DOB</label><input type="date" id="f-dob" onchange="autoCalculateAge()"><div id="age-display" class="auto-info">Age: --</div></div>
+                    <div class="form-group">
+                        <label>Year Group</label>
+                        <select id="f-year">
+                            <option value="">Select...</option>
+                            <option value="Nursery 1">Nursery 1 (N1)</option><option value="Nursery 2">Nursery 2 (N2)</option><option value="Reception">Reception</option>
+                            <option value="Year 1">Year 1</option><option value="Year 2">Year 2</option><option value="Year 3">Year 3</option><option value="Year 4">Year 4</option>
+                            <option value="Year 5">Year 5</option><option value="Year 6">Year 6</option><option value="Year 7">Year 7</option><option value="Year 8">Year 8</option>
+                            <option value="Year 9">Year 9</option><option value="Year 10">Year 10</option><option value="Year 11">Year 11</option><option value="Year 12">Year 12</option>
+                            <option value="Year 13">Year 13</option><option value="Year 14">Year 14 (Post-16)</option>
+                        </select>
+                        <div id="year-suggestion" class="auto-info" style="color:#0369a1">Suggested: --</div>
+                    </div>
+                    <div class="form-group"><label>Gender</label><select id="f-gender"><option value="">Select...</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
+                </div>
+                <div class="form-row-line">
+                    <div class="form-group"><label>Local Authority/Client</label><select id="f-la"></select></div>
+                    <div class="form-group"><label>School Name</label><input type="text" id="f-school"></div>
+                    <div class="form-group"><label>Case Allocated</label><input type="date" id="f-allocated"></div>
+                    <div class="form-group"><label>Report Due Date</label><input type="date" id="f-due"></div>
+                </div>
+            </div>
+
+            <div class="form-section" style="background: #eef2ff; border: 2px solid #3b82f6; box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.1);">
+                <div class="form-section-title" style="color: #1e40af; border-bottom-color: #3b82f6;">🚀 Questionnaire Tracking (High Priority)</div>
+                <div class="form-row-line">
+                    <div class="form-group"><label>School Sent</label><input type="date" id="f-q-school-sent"></div>
+                    <div class="form-group"><label>School Rec'd</label><input type="date" id="f-q-school-recd"></div>
+                    <div class="form-group"><label>Parent Sent</label><input type="date" id="f-q-parent-sent"></div>
+                    <div class="form-group"><label>Parent Rec'd</label><input type="date" id="f-q-parent-recd"></div>
+                    <div class="form-group"><label>Child Sent</label><input type="date" id="f-q-child-sent"></div>
+                    <div class="form-group"><label>Child Rec'd</label><input type="date" id="f-q-child-recd"></div>
+                </div>
+            </div>
+
+            <div class="form-row-line" style="grid-template-columns: 1fr 1fr;">
+                <div class="form-section">
+                    <div class="form-section-title">🏠 Parent 1 Details</div>
+                    <div class="form-group"><label>Name</label><input type="text" id="f-p1-name"></div>
+                    <div class="form-group"><label>Address</label><textarea id="f-p1-addr" rows="2"></textarea></div>
+                    <div class="form-group"><label>Telephone</label><input type="text" id="f-p1-tel"></div>
+                    <div class="form-group"><label>Email</label><input type="email" id="f-p1-email"></div>
+                </div>
+                <div class="form-section">
+                    <div class="form-section-title">🏠 Parent 2 Details</div>
+                    <div class="form-group"><label>Name</label><input type="text" id="f-p2-name"></div>
+                    <div class="form-group"><label>Address</label><textarea id="f-p2-addr" rows="2"></textarea></div>
+                    <div class="form-group"><label>Telephone</label><input type="text" id="f-p2-tel"></div>
+                    <div class="form-group"><label>Email</label><input type="email" id="f-p2-email"></div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title">🏫 SENCo Contact</div>
+                <div class="form-row-line">
+                    <div class="form-group"><label>SENCo Name</label><input type="text" id="f-senco-name"></div>
+                    <div class="form-group"><label>SENCo Email</label><input type="email" id="f-senco-email"></div>
+                    <div class="form-group"><label>SENCo Telephone</label><input type="text" id="f-senco-tel"></div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title">🧠 Needs & Diagnosis</div>
+                <div class="checkbox-group">
+                    <label class="checkbox-item"><input type="checkbox" name="ehc_need" value="Communication and Interaction"> 1. Communication and Interaction</label>
+                    <label class="checkbox-item"><input type="checkbox" name="ehc_need" value="Cognition and Learning"> 2. Cognition and Learning</label>
+                    <label class="checkbox-item"><input type="checkbox" name="ehc_need" value="SEMH"> 3. SEMH</label>
+                    <label class="checkbox-item"><input type="checkbox" name="ehc_need" value="Physical and Sensory"> 4. Physical and Sensory</label>
+                </div>
+                <textarea id="f-diagnosis" style="width:100%; height:50px; margin-top:10px;" placeholder="Specific diagnoses..."></textarea>
+            </div>
+
+            <div class="form-row-line">
+                <div class="form-section">
+                    <div class="form-section-title">📊 Milestones</div>
+                    <div class="form-row-line" style="grid-template-columns: 1fr 1fr;">
+                        <div class="form-group"><label>Assessment Date</label><input type="date" id="f-assess"></div>
+                        <div class="form-group"><label>Draft Sent</label><input type="date" id="f-draft"></div>
+                        <div class="form-group"><label>Final Sent</label><input type="date" id="f-final"></div>
+                        <div class="form-group"><label>Mediation Date</label><input type="date" id="f-mediation"></div>
+                    </div>
+                </div>
+                <div class="form-section">
+                    <div class="form-section-title">💰 Finance</div>
+                    <div class="form-group"><label>Invoice Sent Date</label><input type="date" id="f-inv-sent"></div>
+                    <div class="form-group"><label>Invoice Paid Date</label><input type="date" id="f-inv-paid"></div>
+                    <div class="form-group"><label>Fee Amount (£)</label><input type="number" id="f-fee" placeholder="0.00"></div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="form-section-title">💬 Communication Log</div>
+                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                    <textarea id="log-new-text" style="flex: 1; height: 60px;" placeholder="New entry..."></textarea>
+                    <button class="btn btn-primary" onclick="addLogEntry()">Add</button>
+                </div>
+                <div id="log-list"></div>
+            </div>
+
+            <div style="text-align: right; display: flex; justify-content: space-between;">
+                <button class="btn btn-danger" onclick="deleteCase()">🗑️ Delete</button>
+                <div style="display:flex; gap:10px;"><button class="btn btn-outline" onclick="closeModal('case-modal')">Cancel</button><button class="btn btn-primary" onclick="saveCase()">💾 Save</button></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="settings-modal" class="modal-overlay hidden">
+    <div class="modal" style="max-width: 650px;">
+        <div class="modal-body">
+            <div class="form-section-title">⚙️ Settings & Invoicing</div>
+            <div class="form-group"><label>Local Authorities (Comma separated)</label><textarea id="set-las" rows="2"></textarea></div>
+            <div style="margin-top: 25px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <button class="btn btn-outline" onclick="backupFullSystem()">💾 Export Backup (JSON)</button>
+                <button class="btn btn-outline" onclick="triggerRestore()">📥 Restore Backup</button>
+                <input type="file" id="restore-input" class="hidden" accept=".json" onchange="restoreFullSystem(event)">
+            </div>
+            <div style="text-align: right; margin-top: 1.5rem;"><button class="btn btn-primary" onclick="saveSettings()">Save & Close</button></div>
+        </div>
+    </div>
+</div>
+
+<script>
+let calendarOffset = 0, currentTab = 'dashboard', currentLogs = [], currentFilter = 'all';
+const DB_NAME = 'ep_manager_v2026';
+
+const getCases = () => JSON.parse(localStorage.getItem(DB_NAME + '_data')) || [];
+const getSettings = () => JSON.parse(localStorage.getItem(DB_NAME + '_sets')) || { las: "LA 1, LA 2, Private" };
+
+function formatToUK(isoDate) {
+    if (!isoDate) return 'N/A';
+    const [y, m, d] = isoDate.split('-');
+    return `${d}/${m}/${y}`;
+}
+
+function getNowGMT() {
+    const now = new Date();
+    return new Date(now.getTime() + now.getTimezoneOffset() * 60000);
+}
+
+function formatFullTimestampUK(dateObj) {
+    return `${dateObj.getUTCDate().toString().padStart(2,'0')}/${(dateObj.getUTCMonth()+1).toString().padStart(2,'0')}/${dateObj.getUTCFullYear()} ${dateObj.getUTCHours().toString().padStart(2,'0')}:${dateObj.getUTCMinutes().toString().padStart(2,'0')}`;
+}
+
+function autoCalculateAge() {
+    const dobValue = document.getElementById('f-dob').value; 
+    if (!dobValue) return;
+    
+    const dob = new Date(dobValue + 'T00:00:00Z'); 
+    const today = getNowGMT();
+    
+    // 1. Calculate Actual Current Age
+    let y = today.getUTCFullYear() - dob.getUTCFullYear();
+    let m = today.getUTCMonth() - dob.getUTCMonth();
+    if (m < 0 || (m === 0 && today.getUTCDate() < dob.getUTCDate())) { y--; m += 12; }
+    document.getElementById('age-display').innerText = `Age: ${y}y ${m}m`;
+
+    // 2. Accurate UK School Year Calculation (Age on Aug 31st)
+    // Determine the start of the CURRENT academic year
+    let academicYearStartYear = today.getUTCMonth() >= 8 ? today.getUTCFullYear() : today.getUTCFullYear() - 1;
+    let targetAug31 = new Date(Date.UTC(academicYearStartYear, 7, 31)); // Aug 31 of that start year
+    
+    let ageOnAug31 = academicYearStartYear - dob.getUTCFullYear();
+    // If birthday is after Aug 31st, they were one year younger on that date
+    if (dob > targetAug31) {
+        ageOnAug31--;
+    }
+
+    const ukYearMap = {
+        3: "Nursery 1", 4: "Nursery 2", 5: "Reception", 
+        6: "Year 1", 7: "Year 2", 8: "Year 3", 9: "Year 4", 10: "Year 5", 11: "Year 6", 
+        12: "Year 7", 13: "Year 8", 14: "Year 9", 15: "Year 10", 16: "Year 11", 
+        17: "Year 12", 18: "Year 13", 19: "Year 14"
+    };
+
+    const suggested = ukYearMap[ageOnAug31] || (ageOnAug31 > 19 ? "Post-19" : "Pre-School");
+    document.getElementById('year-suggestion').innerText = `Suggested: ${suggested}`;
+}
+
+async function copyCaseToClipboard() {
+    const getVal = (id) => document.getElementById(id).value || 'N/A';
+    const getUKVal = (id) => formatToUK(document.getElementById(id).value);
+    const getCheckboxes = () => Array.from(document.querySelectorAll('input[name="ehc_need"]:checked')).map(cb => cb.value).join(', ') || 'None';
+    const ageText = document.getElementById('age-display').innerText.replace('Age: ', '');
+    const lastMod = document.getElementById('last-mod-display').innerText;
+    const row = (label, value) => `<tr><td style="width:130px; font-weight:bold; vertical-align:top; border:0; padding:0;">${label}:</td><td style="font-weight:normal; vertical-align:top; border:0; padding:0;">${value}</td></tr>`;
+
+    const logsHtml = currentLogs.map(l => 
+        `<tr><td style="font-weight:bold; vertical-align:top; padding:0; width:130px;">[${l.timestamp}]</td><td style="font-weight:normal; vertical-align:top; padding:0;">${l.content}</td></tr>`
+    ).join('') || '<tr><td colspan="2">No entries.</td></tr>';
+
+    const htmlContent = `
+        <div style="font-family: Arial, sans-serif; font-size: 13px; color: #000; line-height: 1.2;">
+            <p style="font-size: 16px; margin:0 0 10px 0;"><strong>${getVal('f-la')} - ${getVal('f-name')}</strong></p>
+            <p style="font-size: 11px; color: #666; margin-bottom: 10px;">${lastMod}</p>
+            
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>DATES</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${row('Allocated', getUKVal('f-allocated'))}
+                ${row('Due', getUKVal('f-due'))}
+                ${row('Assessment', getUKVal('f-assess'))}
+                ${row('Final Sent', getUKVal('f-final'))}
+            </table>
+
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>QUESTIONNAIRES</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${row('School Sent', getUKVal('f-q-school-sent'))}
+                ${row('School Recd', getUKVal('f-q-school-recd'))}
+                ${row('Parent Sent', getUKVal('f-q-parent-sent'))}
+                ${row('Parent Recd', getUKVal('f-q-parent-recd'))}
+                ${row('Child Sent', getUKVal('f-q-child-sent'))}
+                ${row('Child Recd', getUKVal('f-q-child-recd'))}
+            </table>
+
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>CHILD DETAILS</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${row('DOB', getUKVal('f-dob') + ' (' + ageText + ')')}
+                ${row('Year Group', getVal('f-year'))}
+                ${row('Gender', getVal('f-gender'))}
+                ${row('School', getVal('f-school'))}
+                ${row('Diagnosis', getVal('f-diagnosis'))}
+                ${row('EHC Needs', getCheckboxes())}
+            </table>
+            
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>PARENT 1</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${row('Name', getVal('f-p1-name'))}
+                ${row('Address', getVal('f-p1-addr'))}
+                ${row('Tel', getVal('f-p1-tel'))}
+                ${row('Email', getVal('f-p1-email'))}
+            </table>
+
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>PARENT 2</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${row('Name', getVal('f-p2-name'))}
+                ${row('Address', getVal('f-p2-addr'))}
+                ${row('Tel', getVal('f-p2-tel'))}
+                ${row('Email', getVal('f-p2-email'))}
+            </table>
+
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>SENCo</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${row('Name', getVal('f-senco-name'))}
+                ${row('Email', getVal('f-senco-email'))}
+                ${row('Tel', getVal('f-senco-tel'))}
+            </table>
+
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>FINANCE</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${row('Fee', '£' + getVal('f-fee'))}
+                ${row('Invoice Sent', getUKVal('f-inv-sent'))}
+                ${row('Invoice Paid', getUKVal('f-inv-paid'))}
+            </table>
+
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>COMMUNICATION LOGS</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${logsHtml}
+            </table>
+        </div>`;
+
+    try {
+        const blob = new Blob([htmlContent], { type: 'text/html' });
+        const plainText = htmlContent.replace(/<[^>]+>/g, '').trim();
+        const textBlob = new Blob([plainText], { type: 'text/plain' });
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob, 'text/plain': textBlob })]);
+        const btn = document.querySelector('.btn-info');
+        btn.innerText = "✅ Copied (GMT UK)";
+        setTimeout(() => btn.innerText = "📋 Copy Info", 2000);
+    } catch (e) { alert("Copy failed."); }
+}
+
+function parseMagicPaste() {
+    const text = document.getElementById('magic-paste-box').value; if (!text) return;
+    const maps = { 'f-name': ["Name", "Child Name"], 'f-school': ["School", "Setting"], 'f-p1-name': ["Parent", "Guardian"], 'f-senco-name': ["SENCO"] };
+    for (let id in maps) { for (let p of maps[id]) { const reg = new RegExp(p + "\\s*[:\\-]?\\s*([^\\n,;]+)", "i"); const m = text.match(reg); if (m) { document.getElementById(id).value = m[1].trim(); break; } } }
+}
+
+function applyFilter(f, el) { 
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active')); 
+    el.classList.add('active'); 
+    currentFilter = f; 
+    handleSearch(); 
+}
+
+function handleSearch() { 
+    if(currentTab==='dashboard') renderDashboard(); 
+    else renderAllCases(); 
+}
+
+function switchTab(t) { 
+    currentTab = t; 
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active')); 
+    document.getElementById('tab-'+t).classList.add('active'); 
+    document.getElementById('view-dashboard').classList.toggle('hidden', t !== 'dashboard'); 
+    document.getElementById('view-cases').classList.toggle('hidden', t !== 'cases'); 
+    handleSearch(); 
+}
+
+function updateWorkloadStats(cases) {
+    const active = cases.filter(c => !c.final);
+    const drafting = active.filter(c => c.assess && !c.draft);
+    const pendingFinal = active.filter(c => c.draft && !c.final);
+    const unpaid = cases.filter(c => c.final && !c.invPaid);
+    
+    document.getElementById('stats-content').innerHTML = `
+        <div class="stat-row">Active Total: <span class="stat-val">${active.length}</span></div>
+        <div class="stat-row">Drafting Phase: <span class="stat-val">${drafting.length}</span></div>
+        <div class="stat-row">Pending Final: <span class="stat-val">${pendingFinal.length}</span></div>
+        <div class="stat-row">Unpaid Invoices: <span class="stat-val">${unpaid.length}</span></div>
+    `;
+}
+
+function generateCaseCardHtml(c) {
+    const isDone = !!c.final;
+    const today = getNowGMT(); today.setUTCHours(0,0,0,0);
+    let cd = ''; if(c.due && !isDone) {
+        const dueDate = new Date(c.due + 'T00:00:00Z');
+        const diff = Math.ceil((dueDate - today) / 864e5);
+        cd = `<span class="countdown-badge ${diff < 7 ? 'cd-overdue' : 'cd-remaining'}">${diff < 0 ? 'OVERDUE' : diff + ' days left'}</span>`;
+    }
+
+    const qLabel = (sent, recd, label) => {
+        if (recd) return `<span class="q-pill received">${label} ✔</span>`;
+        if (sent) return `<span class="q-pill sent">${label} ✉</span>`;
+        return `<span class="q-pill missing">${label} ✖</span>`;
+    };
+
+    const qStatus = isDone ? '' : `
+        <div class="q-status-bar">
+            ${qLabel(c.qSchoolSent, c.qSchoolRecd, 'SCH')}
+            ${qLabel(c.qParentSent, c.qParentRecd, 'PAR')}
+            ${qLabel(c.qChildSent, c.qChildRecd, 'CHI')}
+        </div>`;
+
+    return `<div class="case-card ${isDone ? 'completed-card' : ''}" onclick="openCaseForm('${c.id}')">
+        <div>
+            <strong>${c.name}</strong>
+            <div class="dash-card-info">📍 ${c.la || 'N/A'} | 🏫 ${c.school}</div>
+            ${qStatus}
+        </div>
+        <div style="text-align:right">${cd}</div>
+        <div class="progress-container"><div class="progress-fill" style="width: ${isDone ? 100 : (c.assess ? 50 : 10)}%"></div></div></div>`;
+}
+
+function renderDashboard() {
+    const q = document.getElementById('global-search').value.toLowerCase();
+    let all = getCases().filter(c => c.name?.toLowerCase().includes(q) || c.la?.toLowerCase().includes(q));
+    if(currentFilter === 'paperwork') all = all.filter(c => !c.final && !c.assess);
+    if(currentFilter === 'unpaid') all = all.filter(c => c.final && !c.invPaid);
+    
+    all.sort((a, b) => {
+        if (!a.due) return 1;
+        if (!b.due) return -1;
+        return new Date(a.due) - new Date(b.due);
+    });
+
+    updateWorkloadStats(getCases()); renderCalendar(getCases());
+    document.getElementById('active-dashboard-content').innerHTML = all.filter(c => !c.final).map(c => generateCaseCardHtml(c)).join('');
+    document.getElementById('completed-dashboard-content').innerHTML = all.filter(c=>c.final).length ? `<div class="group-header completed-header">✅ Completed</div>` + all.filter(c=>c.final).map(c=>generateCaseCardHtml(c)).join('') : '';
+}
+
+function renderAllCases() {
+    const q = document.getElementById('global-search').value.toLowerCase();
+    const all = getCases().filter(c => c.name?.toLowerCase().includes(q) || c.la?.toLowerCase().includes(q));
+    const grouped = {}; all.forEach(c => { const la = c.la || "Other"; if(!grouped[la]) grouped[la] = []; grouped[la].push(c); });
+    let h = ''; Object.keys(grouped).sort().forEach(la => { 
+        grouped[la].sort((a, b) => {
+            if (!a.due) return 1;
+            if (!b.due) return -1;
+            return new Date(a.due) - new Date(b.due);
+        });
+        h += `<div class="group-header">${la}</div>`; grouped[la].forEach(c => h += generateCaseCardHtml(c)); 
+    });
+    document.getElementById('cases-grouped-list').innerHTML = h;
+}
+
+function openSettings() { 
+    const s = getSettings(); document.getElementById('set-las').value = s.las;
+    document.getElementById('settings-modal').classList.remove('hidden'); 
+}
+
+function saveSettings() { 
+    localStorage.setItem(DB_NAME + '_sets', JSON.stringify({ las: document.getElementById('set-las').value })); 
+    closeModal('settings-modal'); handleSearch();
+}
+
+function openCaseForm(id) {
+    const s = getSettings(); 
+    document.getElementById('f-la').innerHTML = '<option value="">Select...</option>' + s.las.split(',').map(i => `<option>${i.trim()}</option>`).join('');
+    if(id) {
+        const c = getCases().find(x => x.id === id);
+        document.getElementById('f-id').value = c.id;
+        document.getElementById('f-name').value = c.name || '';
+        document.getElementById('f-dob').value = c.dob || '';
+        document.getElementById('f-year').value = c.year || '';
+        document.getElementById('f-gender').value = c.gender || '';
+        document.getElementById('f-la').value = c.la || '';
+        document.getElementById('f-school').value = c.school || '';
+        document.getElementById('f-allocated').value = c.allocated || '';
+        document.getElementById('f-due').value = c.due || '';
+        document.getElementById('f-p1-name').value = c.p1Name || '';
+        document.getElementById('f-p1-addr').value = c.p1Addr || '';
+        document.getElementById('f-p1-tel').value = c.p1Tel || '';
+        document.getElementById('f-p1-email').value = c.p1Email || '';
+        document.getElementById('f-p2-name').value = c.p2Name || '';
+        document.getElementById('f-p2-addr').value = c.p2Addr || '';
+        document.getElementById('f-p2-tel').value = c.p2Tel || '';
+        document.getElementById('f-p2-email').value = c.p2Email || '';
+        document.getElementById('f-senco-name').value = c.sencoName || '';
+        document.getElementById('f-senco-email').value = c.sencoEmail || '';
+        document.getElementById('f-senco-tel').value = c.sencoTel || '';
+        
+        document.getElementById('f-q-school-sent').value = c.qSchoolSent || '';
+        document.getElementById('f-q-school-recd').value = c.qSchoolRecd || '';
+        document.getElementById('f-q-parent-sent').value = c.qParentSent || '';
+        document.getElementById('f-q-parent-recd').value = c.qParentRecd || '';
+        document.getElementById('f-q-child-sent').value = c.qChildSent || '';
+        document.getElementById('f-q-child-recd').value = c.qChildRecd || '';
+
+        document.getElementById('f-assess').value = c.assess || '';
+        document.getElementById('f-draft').value = c.draft || '';
+        document.getElementById('f-final').value = c.final || '';
+        document.getElementById('f-mediation').value = c.mediation || '';
+        document.getElementById('f-inv-sent').value = c.invSent || '';
+        document.getElementById('f-inv-paid').value = c.invPaid || '';
+        document.getElementById('f-fee').value = c.fee || '';
+        document.getElementById('f-diagnosis').value = c.diagnosis || '';
+        document.getElementById('last-mod-display').innerText = c.lastModified ? `Last Modified: ${c.lastModified}` : '';
+        
+        const ehcNeeds = c.ehcNeeds || [];
+        document.querySelectorAll('input[name="ehc_need"]').forEach(cb => { cb.checked = ehcNeeds.includes(cb.value); });
+        currentLogs = c.logs || [];
+        autoCalculateAge();
+    } else {
+        document.getElementById('f-id').value = '';
+        document.getElementById('last-mod-display').innerText = '';
+        document.querySelectorAll('#case-modal input, #case-modal select, #case-modal textarea').forEach(i => i.value = '');
+        document.querySelectorAll('input[name="ehc_need"]').forEach(cb => cb.checked = false);
+        currentLogs = [];
+    }
+    renderLogs(); document.getElementById('case-modal').classList.remove('hidden');
+}
+
+function saveCase() {
+    const cases = getCases(), id = document.getElementById('f-id').value || 'id' + Date.now();
+    const nowGMT = getNowGMT();
+    const data = {
+        id, name: document.getElementById('f-name').value, dob: document.getElementById('f-dob').value,
+        year: document.getElementById('f-year').value, gender: document.getElementById('f-gender').value,
+        la: document.getElementById('f-la').value, school: document.getElementById('f-school').value,
+        due: document.getElementById('f-due').value, allocated: document.getElementById('f-allocated').value,
+        p1Name: document.getElementById('f-p1-name').value, p1Addr: document.getElementById('f-p1-addr').value,
+        p1Tel: document.getElementById('f-p1-tel').value, p1Email: document.getElementById('f-p1-email').value,
+        p2Name: document.getElementById('f-p2-name').value, p2Addr: document.getElementById('f-p2-addr').value,
+        p2Tel: document.getElementById('f-p2-tel').value, p2Email: document.getElementById('f-p2-email').value,
+        sencoName: document.getElementById('f-senco-name').value, sencoEmail: document.getElementById('f-senco-email').value,
+        sencoTel: document.getElementById('f-senco-tel').value,
+        qSchoolSent: document.getElementById('f-q-school-sent').value, qSchoolRecd: document.getElementById('f-q-school-recd').value,
+        qParentSent: document.getElementById('f-q-parent-sent').value, qParentRecd: document.getElementById('f-q-parent-recd').value,
+        qChildSent: document.getElementById('f-q-child-sent').value, qChildRecd: document.getElementById('f-q-child-recd').value,
+        assess: document.getElementById('f-assess').value, draft: document.getElementById('f-draft').value,
+        final: document.getElementById('f-final').value, mediation: document.getElementById('f-mediation').value,
+        invSent: document.getElementById('f-inv-sent').value, invPaid: document.getElementById('f-inv-paid').value,
+        fee: document.getElementById('f-fee').value, diagnosis: document.getElementById('f-diagnosis').value,
+        ehcNeeds: Array.from(document.querySelectorAll('input[name="ehc_need"]:checked')).map(cb => cb.value),
+        logs: currentLogs,
+        lastModified: formatFullTimestampUK(nowGMT)
+    };
+    const idx = cases.findIndex(x => x.id === id); if(idx > -1) cases[idx] = data; else cases.push(data);
+    localStorage.setItem(DB_NAME + '_data', JSON.stringify(cases)); closeModal('case-modal'); handleSearch();
+}
+
+function deleteCase() { if(confirm("Delete?")) { const cs = getCases().filter(x => x.id !== document.getElementById('f-id').value); localStorage.setItem(DB_NAME + '_data', JSON.stringify(cs)); closeModal('case-modal'); handleSearch(); } }
+
+function addLogEntry() { 
+    const t = document.getElementById('log-new-text').value.trim(); 
+    if(t) { 
+        const now = getNowGMT();
+        const ts = formatFullTimestampUK(now);
+        currentLogs.unshift({ timestamp: ts, content: t }); 
+        document.getElementById('log-new-text').value = ''; 
+        renderLogs(); 
+    } 
+}
+
+function editLogEntry(index) { const nt = prompt("Edit log entry:", currentLogs[index].content); if (nt !== null) { currentLogs[index].content = nt; renderLogs(); } }
+function renderLogs() { document.getElementById('log-list').innerHTML = currentLogs.map((l, i) => `<div class="log-entry"><div class="log-meta"><span>${l.timestamp}</span><button class="btn-edit-log" onclick="editLogEntry(${i})">Edit</button></div><div class="log-text">${l.content}</div></div>`).join(''); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function moveCalendar(d) { calendarOffset += d; renderDashboard(); }
+
+function renderCalendar(cases) {
+    const cont = document.getElementById('calendar-body'); cont.innerHTML = '';
+    const today = getNowGMT(); today.setUTCHours(0,0,0,0);
+    const start = new Date(today); start.setUTCDate(start.getUTCDate() + calendarOffset);
+    for (let i = 0; i < 60; i++) {
+        const d = new Date(start); d.setUTCDate(d.getUTCDate() + i); 
+        const ds = d.toISOString().split('T')[0];
+        let ev = ''; cases.filter(c => c.due === ds && !c.final).forEach(c => {
+            const dueDate = new Date(c.due + 'T00:00:00Z');
+            const diff = Math.ceil((dueDate - today) / 864e5);
+            let colorClass = 'event-normal'; if (diff < 0) colorClass = 'event-critical'; else if (diff <= 7) colorClass = 'event-warning';
+            ev += `<div class="calendar-event ${colorClass}" onclick="event.stopPropagation(); openCaseForm('${c.id}')">${c.name}</div>`;
+        });
+        cont.innerHTML += `<div class="calendar-day ${today.toISOString().split('T')[0] === ds ? 'today' : ''}"><strong>${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}</strong>${ev}</div>`;
+    }
+}
+
+function backupFullSystem() {
+    const data = { cases: getCases(), settings: getSettings() };
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `EP_Manager_Backup.json`; a.click();
+}
+function triggerRestore() { document.getElementById('restore-input').click(); }
+function restoreFullSystem(e) {
+    const reader = new FileReader(); reader.onload = (ev) => {
+        const data = JSON.parse(ev.target.result);
+        if(data.cases) localStorage.setItem(DB_NAME + '_data', JSON.stringify(data.cases));
+        if(data.settings) localStorage.setItem(DB_NAME + '_sets', JSON.stringify(data.settings));
+        location.reload();
+    }; reader.readAsText(e.target.files[0]);
+}
+
+function exportToExcel() {
+    const cases = getCases();
+    const sheetData = cases.map(c => ({
+        "Child Name": c.name, 
+        "DOB": formatToUK(c.dob), 
+        "Year": c.year, 
+        "School": c.school, 
+        "LA": c.la,
+        "Last Modified": c.lastModified || 'N/A',
+        "School Q Sent": formatToUK(c.qSchoolSent), 
+        "School Q Recd": formatToUK(c.qSchoolRecd),
+        "Parent Q Sent": formatToUK(c.qParentSent), 
+        "Parent Q Recd": formatToUK(c.qParentRecd),
+        "Child Q Sent": formatToUK(c.qChildSent), 
+        "Child Q Recd": formatToUK(c.qChildRecd),
+        "Allocated": formatToUK(c.allocated), 
+        "Due Date": formatToUK(c.due), 
+        "Assessment": formatToUK(c.assess), 
+        "Draft Sent": formatToUK(c.draft), 
+        "Final Sent": formatToUK(c.final),
+        "Fee": c.fee, 
+        "Paid": formatToUK(c.invPaid)
+    }));
+    const ws = XLSX.utils.json_to_sheet(sheetData);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Cases");
+    XLSX.writeFile(wb, "EP_Case_Export.xlsx");
+}
+
+function clearCaseRecord() { if(confirm("Clear current form?")) {
+    document.querySelectorAll('#case-modal input, #case-modal select, #case-modal textarea').forEach(i => i.value = '');
+    document.querySelectorAll('input[name="ehc_need"]').forEach(cb => cb.checked = false);
+}}
+
+renderDashboard();
+</script>
+</body>
+</html>
