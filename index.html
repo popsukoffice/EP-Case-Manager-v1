@@ -4,12 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EP Case Manager - popsUK</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', system-ui, sans-serif; background: #eef2f7; color: #1a202c; min-height: 100vh; }
         .header { background: linear-gradient(135deg, #1e3a5f 0%, #2d5490 100%); color: white; padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 3px 12px rgba(0,0,0,0.25); }
-        .header-actions { display: flex; gap: 0.6rem; }
+        .header-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+        .json-feedback { padding: .6rem 2rem; background: #f0f7ff; color: #1e3a5f; font-size: .85rem; }
+        .json-feedback a { margin-left: .5rem; color: inherit; font-weight: 700; }
+        @media (max-width: 760px) { .header { flex-wrap: wrap; gap: .75rem; } }
         .btn { padding: 0.45rem 1rem; border-radius: 7px; border: none; cursor: pointer; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem; transition: 0.2s; }
         .btn-primary { background: #3b82f6; color: white; }
         .btn-success { background: #10b981; color: white; }
@@ -88,93 +90,253 @@
         .log-text { font-size: 0.85rem; white-space: pre-wrap; }
         .btn-edit-log { font-size: 0.65rem; color: #3b82f6; background: none; border: none; cursor: pointer; text-decoration: underline; }
         .auto-info { background: #f1f5f9; padding: 8px; border-radius: 6px; font-size: 0.75rem; color: #475569; font-weight: bold; border: 1px solid #cbd5e1; margin-top: 5px; }
+        .bio-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1rem; }
+        .bio-wide { grid-column: span 2; }
+        .bio-grid .form-group, .contact-grid .form-group { min-width: 0; }
+        .bio-grid input, .bio-grid select, .contact-grid input, .contact-grid textarea { width: 100%; }
+        .contact-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; }
+        .contact-card { display: grid; align-content: start; gap: .65rem; }
+        .contact-card .form-section-title { min-height: 2.5em; margin-bottom: 0; }
+        .contact-card textarea { min-height: 7rem; resize: vertical; }
+        .contact-card .form-group { margin: 0; }
+        .magic-help { margin: .55rem 0 .8rem; font-size: .84rem; line-height: 1.5; }
+        .magic-help summary { cursor: pointer; font-weight: 700; }
+        .magic-help pre { white-space: pre-wrap; padding: .75rem; margin-top: .45rem; background: white; border-radius: .5rem; }
+        .magic-input { display: flex; align-items: flex-start; gap: .75rem; flex-wrap: wrap; }
+        .magic-input textarea { flex: 1 1 18rem; min-width: 0; min-height: 7rem; resize: vertical; }
+        #magic-paste-status { margin-top: .55rem; font-size: .84rem; }
+        @media(max-width: 760px) { .bio-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .contact-grid { grid-template-columns: 1fr; } }
+        @media(max-width: 440px) { .bio-grid { grid-template-columns: 1fr; } .bio-wide { grid-column: auto; } }
+        [hidden] { display: none !important; }
+        .vault-gate { max-width: 32rem; margin: 10vh auto; padding: 1.5rem; }
+        .vault-gate p { margin: 0.7rem 0; }
+        .vault-gate label, #restore-dialog label { display: grid; gap: 0.25rem; margin: 0.75rem 0; }
+        #restore-dialog { margin: auto; padding: 1.25rem; border: 1px solid #cbd5e1; border-radius: 10px; max-width: min(30rem,90vw); }
+        #restore-dialog::backdrop { background: #0f172a88; }
+        #overdue-panel { margin-bottom: 1rem; }
+        #overdue-panel ul { list-style: none; display: grid; gap: 0.35rem; margin-top: 0.4rem; }
+        :root { --pops-navy:#10284a; --pops-teal:#08796e; --pops-border:#d9e3ed; --pops-muted:#42566d; }
+        body { background:#eff4f8; }
+        .header { background:var(--pops-navy); border-bottom:4px solid #2cb5a1; padding:1rem clamp(.85rem,3vw,2rem); }
+        .brand { display:flex; gap:1rem; align-items:center; min-width:0; }
+        .brand-image { display:block; width:clamp(102px,15vw,180px); max-width:100%; background:white; padding:.35rem .55rem; border-radius:8px; }
+        .brand h1 { font-size:clamp(1.15rem,3vw,1.85rem); }
+        .brand a { color:#c5e7e0; font-size:.78rem; }
+        .vault-gate .brand-image { width:200px; margin-bottom:.9rem; }
+        .btn-success { background:#08796e; }
+        .header .btn-success { background:#bceee4; color:#103f3a; }
+        .header-actions { align-items:center; }
+        .file-menu { position:relative; }
+        .file-menu summary { list-style:none; }
+        .file-menu summary::after { content:' ▾'; }
+        .file-menu-panel { position:absolute; z-index:20; top:calc(100% + 6px); right:0; min-width:148px; display:grid; gap:.3rem; padding:.45rem; border:1px solid var(--pops-border); border-radius:8px; background:white; box-shadow:0 5px 20px #10284a30; }
+        .tab { background:none; border:0; border-bottom:3px solid transparent; font:inherit; font-weight:700; }
+        .main h2 { color:var(--pops-navy); margin:.3rem 0 1rem; font-size:1.55rem; }
+        .priority-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.85rem; margin-bottom:1.3rem; }
+        .priority-tile { display:grid; gap:.25rem; text-align:left; padding:1rem; border:1px solid var(--pops-border); border-radius:11px; background:#fff; color:var(--pops-navy); cursor:pointer; }
+        .priority-tile strong { font-size:1.9rem; font-weight:800; }
+        .priority-tile span { font-size:.85rem; font-weight:650; }
+        .priority-tile.overdue strong { color:#9b292e; }
+        .priority-tile.soon strong { color:#7e4e08; }
+        .priority-tile[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--pops-teal); }
+        .case-columns,.case-row { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.65fr) minmax(0,.78fr) minmax(0,1.35fr) 1rem; gap:.75rem; align-items:center; }
+        .case-columns { padding:.55rem 1rem; color:var(--pops-muted); font-size:.76rem; font-weight:700; }
+        .case-row { width:100%; font:inherit; font-size:.87rem; text-align:left; color:var(--pops-navy); padding:.8rem 1rem; margin-bottom:.5rem; border:1px solid var(--pops-border); border-left:4px solid var(--pops-teal); }
+        .case-row.overdue { border-left-color:#a5383e; }
+        .case-row.soon { border-left-color:#b67a1a; }
+        .case-row:hover { background:#f7fbfd; }
+        .case-row small { display:block; margin-top:.25rem; color:var(--pops-muted); }
+        .case-row small:empty { display:none; }
+        .case-row span { min-width:0; overflow-wrap:anywhere; }
+        .stage-badge { background:#e9f1f8; border-radius:.35rem; padding:.24rem .45rem; font-size:.77rem; font-weight:700; display:inline-block; }
+        .case-arrow { font-size:1.25rem; color:var(--pops-teal); }
+        .list-heading,.completed-list summary { color:var(--pops-navy); font-size:1rem; font-weight:750; margin:.7rem 0 .5rem; }
+        .completed-list summary { cursor:pointer; }
+        .empty-state { padding:1.2rem; background:white; border:1px solid var(--pops-border); border-radius:8px; color:var(--pops-muted); }
+        .case-sticky { position:sticky; top:-1px; z-index:5; margin:-2rem -2rem 1rem; padding:.85rem 2rem .65rem; background:#f9fdff; box-shadow:0 2px 8px #10284a18; border-bottom:1px solid var(--pops-border); }
+        .case-topline { display:flex; justify-content:space-between; align-items:flex-start; gap:.65rem; }
+        .case-topline h2 { color:var(--pops-navy); overflow-wrap:anywhere; }
+        .case-topline p { font-size:.78rem; color:var(--pops-muted); margin-top:.2rem; }
+        .case-actions,.case-jumps,.timeline-actions { display:flex; flex-wrap:wrap; gap:.35rem; }
+        .case-jumps { margin-top:.65rem; }
+        .case-jumps a { font-weight:650; padding:.35rem .45rem; color:#1d5269; font-size:.76rem; border-radius:.35rem; }
+        .case-jumps a:hover { background:#e3f2f4; }
+        #case-modal [id^="case-"] { scroll-margin-top:10rem; }
+        .paste-panel summary { cursor:pointer; font-weight:750; color:var(--pops-teal); }
+        .calendar-event { width:100%; border:0; text-align:left; }
+        .timeline-range { color:var(--pops-muted); margin-bottom:.7rem; }
+        :focus-visible { outline:3px solid #27877d; outline-offset:3px; }
+        @media(max-width:720px) {
+            .case-columns { display:none; }
+            .case-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            .case-arrow { display:none; }
+            .modal-overlay { padding:.5rem; }
+            .modal-body { padding:1rem; }
+            .case-sticky { margin:-1rem -1rem .75rem; padding:.65rem 1rem; }
+            .calendar-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+        }
+        @media(max-width:430px) {
+            .priority-grid { gap:.35rem; }
+            .priority-tile { padding:.5rem; }
+            .priority-tile span { font-size:.7rem; }
+            .case-topline { flex-wrap:wrap; }
+        }
+        .paste-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:.5rem; margin:.65rem 0; }
+        .paste-candidate { display:flex; align-items:flex-start; gap:.5rem; background:#fff; border:1px solid var(--pops-border); border-radius:.5rem; padding:.55rem; font-size:.85rem; }
+        .paste-candidate > span { min-width:0; display:grid; gap:.15rem; overflow-wrap:anywhere; }
+        .paste-candidate > span > span { white-space:pre-wrap; }
+        .paste-candidate small { color:var(--pops-muted); }
+        .paste-guide-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.6rem; margin:.65rem 0; }
+        .paste-guide-grid section { background:white; padding:.65rem; border:1px solid var(--pops-border); border-radius:.5rem; }
+        .paste-guide-grid h3 { color:var(--pops-navy); font-size:.9rem; margin-bottom:.25rem; }
+        .paste-guide-grid ul { padding-left:1.1rem; }
     </style>
 </head>
 <body>
+<section id="vault-gate" class="vault-gate form-section"><img class="brand-image" src="data:image/webp;base64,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" alt="Positive Outcomes Psychology Service">
+    <h1 id="vault-title">EP Case Manager</h1>
+    <p id="vault-hint"></p>
+    <form id="vault-form">
+        <label id="vault-legacy-label" hidden>Current case password <input id="vault-legacy" type="password" autocomplete="current-password"></label>
+        <label><span id="vault-pin-label">Case PIN</span> <input id="vault-password" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+        <label id="vault-confirm" hidden>Confirm PIN <input id="vault-confirm-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off"></label>
+        <button class="btn btn-primary" id="vault-submit" disabled>Continue</button>
+        <p id="vault-status" role="status"></p>
+    </form>
+</section>
+<div id="case-app" hidden>
 
-<div class="header">
-    <div>
-        <h1>🏆 EP Case Manager</h1>
-        <div style="font-size: 0.7rem; opacity: 0.85;">a Positive Outcomes Psychology Services product - popsUKoffice@gmail.com</div>
-    </div>
+<header class="header">
+    <div class="brand"><img class="brand-image" src="data:image/webp;base64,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" alt="Positive Outcomes Psychology Service"><div><h1>EP Case Manager</h1><a href="mailto:popsUKoffice@gmail.com">popsUKoffice@gmail.com</a></div></div>
     <div class="header-actions">
-        <button class="btn btn-ghost" onclick="exportToExcel()">📥 Export Excel</button>
-        <button class="btn btn-ghost" onclick="openSettings()">⚙️ Settings & Finance</button>
-        <button class="btn btn-success" onclick="openCaseForm(null)">＋ New Case</button>
+        <button type="button" id="save-json" class="btn btn-ghost" onclick="backupFullSystem()">Save JSON</button>
+        <details class="file-menu"><summary class="btn btn-ghost">Files</summary><div class="file-menu-panel">
+            <button type="button" class="btn btn-outline" onclick="triggerRestore()">Import JSON</button>
+            <button type="button" class="btn btn-outline" onclick="exportToExcel()">Export Excel</button>
+        </div></details>
+        <button type="button" class="btn btn-ghost" onclick="lockCases()">Lock</button>
+        <button type="button" class="btn btn-ghost" onclick="openSettings()">Settings &amp; finance</button>
+        <button type="button" class="btn btn-success" onclick="openCaseForm(null)">+ New case</button>
+    </div>
+</header>
+
+<div id="json-feedback" class="json-feedback" hidden>
+    <span id="json-status" role="status"></span>
+    <a id="json-download" hidden>Download JSON</a>
+</div>
+<input type="file" id="restore-input" accept=".json,application/json" hidden onchange="restoreFullSystem(event)">
+
+<nav class="tabs" aria-label="Case views">
+    <button type="button" class="tab active" id="tab-dashboard" aria-pressed="true" onclick="switchTab('dashboard')">Dashboard</button>
+    <button type="button" class="tab" id="tab-timeline" aria-pressed="false" onclick="switchTab('timeline')">Timeline</button>
+    <button type="button" class="tab" id="tab-cases" aria-pressed="false" onclick="switchTab('cases')">All cases</button>
+</nav>
+
+<div class="search-container" id="case-tools">
+    <input type="search" id="global-search" class="search-input" placeholder="Search by child, school or local authority" aria-label="Search by child, school or local authority" oninput="handleSearch()">
+    <div class="filter-bar" id="quick-filters" aria-label="Case filters">
+        <button class="filter-btn active" id="filter-all" data-case-filter="all">All cases</button>
+        <button class="filter-btn" id="filter-overdue" data-case-filter="overdue">Overdue</button>
+        <button class="filter-btn" id="filter-soon" data-case-filter="soon">Due in 7 days</button>
+        <button class="filter-btn" id="filter-paperwork" data-case-filter="paperwork">Questionnaires to chase</button>
+        <button class="filter-btn" id="filter-drafting" data-case-filter="drafting">Drafting</button>
+        <button class="filter-btn" id="filter-unpaid" data-case-filter="unpaid">Unpaid invoices</button>
     </div>
 </div>
 
-<div class="tabs">
-    <div class="tab active" id="tab-dashboard" onclick="switchTab('dashboard')">📋 Dashboard</div>
-    <div class="tab" id="tab-cases" onclick="switchTab('cases')">📁 All Cases</div>
-</div>
-
-<div class="search-container">
-    <input type="text" id="global-search" class="search-input" placeholder="🔍 Search records..." onkeyup="handleSearch()">
-    <div class="filter-bar" id="quick-filters">
-        <button class="filter-btn active" id="filter-all" onclick="applyFilter('all', this)">All Cases</button>
-        <button class="filter-btn" id="filter-paperwork" onclick="applyFilter('paperwork', this)">📋 Missing Paperwork</button>
-        <button class="filter-btn" id="filter-drafting" onclick="applyFilter('drafting', this)">✍️ Drafting Phase</button>
-        <button class="filter-btn" id="filter-unpaid" onclick="applyFilter('unpaid', this)">💰 Unpaid Only</button>
-    </div>
-</div>
-
-<div class="main">
-    <div id="view-dashboard">
+<main class="main">
+    <section id="view-dashboard" aria-labelledby="dashboard-title">
+        <h2 id="dashboard-title">Active cases</h2>
+        <div id="active-dashboard-content"></div>
+        <h3 class="list-heading">What needs my attention?</h3>
+        <div id="dashboard-metrics" class="priority-grid"></div>
+        <div id="completed-dashboard-content"></div>
+    </section>
+    <section id="view-timeline" class="hidden" aria-labelledby="timeline-title">
         <div class="calendar-container">
-            <div class="calendar-layout">
-                <div>
-                    <div class="calendar-header">
-                        <button class="btn btn-outline" onclick="moveCalendar(-30)">◀ Prev</button>
-                        <h3 style="font-size: 0.75rem; text-transform: uppercase;">60 Day Timeline</h3>
-                        <button class="btn btn-outline" onclick="moveCalendar(30)">Next ▶</button>
-                    </div>
-                    <div class="calendar-grid" id="calendar-body"></div>
-                </div>
-                <div class="stats-tile" id="stats-panel">
-                    <div class="stats-title">Workload Stats</div>
-                    <div id="stats-content"></div>
+            <div class="calendar-header">
+                <h2 id="timeline-title">Report timeline</h2>
+                <div class="timeline-actions">
+                    <button type="button" class="btn btn-outline" onclick="moveCalendar(-30)">Previous 30 days</button>
+                    <button type="button" class="btn btn-outline" onclick="calendarOffset=0;handleSearch()">Today</button>
+                    <button type="button" class="btn btn-outline" onclick="moveCalendar(30)">Next 30 days</button>
                 </div>
             </div>
+            <p id="timeline-range" class="timeline-range"></p>
+            <section id="overdue-panel" hidden></section>
+            <div class="calendar-grid" id="calendar-body"></div>
         </div>
-        <div id="active-dashboard-content"></div>
-        <div id="completed-dashboard-content"></div>
-    </div>
-    <div id="view-cases" class="hidden">
+    </section>
+    <section id="view-cases" class="hidden" aria-labelledby="all-cases-title">
+        <h2 id="all-cases-title">All cases by local authority</h2>
         <div id="cases-grouped-list"></div>
-    </div>
-</div>
+    </section>
+</main>
 
 <div id="case-modal" class="modal-overlay hidden">
     <div class="modal">
         <div class="modal-body">
             <input type="hidden" id="f-id">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                <div>
-                    <h2 style="color: #1e3a5f;">Case Management</h2>
-                    <div id="last-mod-display" style="font-size: 0.65rem; color: #64748b; font-weight: bold; margin-top: 2px;"></div>
+            <header class="case-sticky">
+                <div class="case-topline">
+                    <div><h2 id="case-title">New case</h2><p id="case-summary"></p><p id="last-mod-display"></p></div>
+                    <div class="case-actions">
+                        <button class="btn btn-outline" onclick="copyCaseToClipboard()">Copy info</button>
+                        <button class="btn btn-outline" onclick="closeModal('case-modal')">Close</button>
+                        <button class="btn btn-success" onclick="saveCase()">Save case</button>
+                    </div>
                 </div>
-                <div style="display: flex; gap: 8px;">
-                    <button class="btn btn-info" onclick="copyCaseToClipboard()">📋 Copy Info</button>
-                    <button class="btn btn-outline" onclick="clearCaseRecord()">🧹 Clear Record</button>
-                </div>
-            </div>
+                <nav class="case-jumps" aria-label="Case sections">
+                    <a href="#case-child">Child details</a><a href="#case-contacts">Contacts</a><a href="#case-questionnaires">Questionnaires</a>
+                    <a href="#case-needs">Needs</a><a href="#case-milestones">Milestones</a><a href="#case-finance">Finance</a><a href="#case-log">Communication log</a>
+                </nav>
+            </header>
 
-            <div class="form-section" style="background: #fdf4ff; border: 1.5px dashed #d8b4fe;">
-                <div class="form-section-title" style="color: #7e22ce; border-bottom-color: #d8b4fe;">✨ Magic Paste (Auto-Fill)</div>
-                <div style="display: flex; gap: 10px;">
-                    <textarea id="magic-paste-box" style="flex: 1; height: 60px; font-size: 0.75rem;" placeholder="Paste raw referral text here..."></textarea>
-                    <button class="btn btn-magic" onclick="parseMagicPaste()">Auto-Fill Form</button>
+            <details id="magic-paste-panel" class="form-section paste-panel">
+                <summary>Paste referral details</summary>
+                <p class="magic-help" id="magic-paste-help">Paste text from a referral, email, copied Word or PDF content, or a table. Review suggestions before filling empty fields.</p>
+                <details class="magic-help">
+                    <summary>What information can be extracted? <span id="paste-guide-count"></span></summary>
+                    <p>Use the field names below as labels if the pasted text is unclear. The tool recognises some details in sentences, while dates and contact details are easier to identify when clearly labelled.</p>
+                    <div id="paste-guide-list" class="paste-guide-grid"></div>
+                    <p>Age and the suggested school year are calculated from the date of birth. Add areas of need, finance details and communication log entries in the case form.</p>
+                </details>
+                <details class="magic-help">
+                    <summary>See an example you can copy</summary>
+                    <pre>Child name: Alex Example
+Date of birth: 14/03/2017
+School: Example Primary School
+Year group: Year 5
+Parent 1 name: Sam Example
+Parent 1 address: 10 Example Road
+Example Town
+AB1 2CD
+Parent 1 email: sam@example.com
+Additional contact role: Social worker
+Additional contact name: Jo Example
+SENDCo name: Casey Example
+SENDCo email: senco@example.com
+SENDCo working days: Monday to Thursday
+SENDCo best time to contact: After 2 pm</pre>
+                </details>
+                <div class="magic-input">
+                    <textarea id="magic-paste-box" aria-label="Referral text" aria-describedby="magic-paste-help" placeholder="Child name: Alex Example"></textarea>
+                    <button class="btn btn-magic" onclick="parseMagicPaste()">Find relevant details</button>
                 </div>
-            </div>
+                <p id="magic-paste-status" role="status"></p>
+                <section id="magic-paste-review" hidden aria-label="Suggested case fields">
+                    <div id="magic-paste-results" class="paste-results"></div>
+                    <button type="button" class="btn btn-success" onclick="applyMagicPaste()">Fill selected fields</button>
+                </section>
+            </details>
             
-            <div class="form-section">
-                <div class="form-section-title">📋 Child Details</div>
-                <div class="form-row-line">
-                    <div class="form-group"><label>Child Name</label><input type="text" id="f-name"></div>
-                    <div class="form-group"><label>DOB</label><input type="date" id="f-dob" onchange="autoCalculateAge()"><div id="age-display" class="auto-info">Age: --</div></div>
+            <div id="case-child" class="form-section">
+                <div class="form-section-title">Child details</div>
+                <div class="bio-grid">
+                    <div class="form-group"><label for="f-name">Child name</label><input type="text" id="f-name"></div>
+                    <div class="form-group"><label for="f-dob">Date of birth</label><input type="date" id="f-dob" onchange="autoCalculateAge()"><div id="age-display" class="auto-info">Age: --</div></div>
                     <div class="form-group">
-                        <label>Year Group</label>
+                        <label for="f-year">Year group</label>
                         <select id="f-year">
                             <option value="">Select...</option>
                             <option value="Nursery 1">Nursery 1 (N1)</option><option value="Nursery 2">Nursery 2 (N2)</option><option value="Reception">Reception</option>
@@ -185,18 +347,16 @@
                         </select>
                         <div id="year-suggestion" class="auto-info" style="color:#0369a1">Suggested: --</div>
                     </div>
-                    <div class="form-group"><label>Gender</label><select id="f-gender"><option value="">Select...</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
-                </div>
-                <div class="form-row-line">
-                    <div class="form-group"><label>Local Authority/Client</label><select id="f-la"></select></div>
-                    <div class="form-group"><label>School Name</label><input type="text" id="f-school"></div>
-                    <div class="form-group"><label>Case Allocated</label><input type="date" id="f-allocated"></div>
-                    <div class="form-group"><label>Report Due Date</label><input type="date" id="f-due"></div>
+                    <div class="form-group"><label for="f-gender">Gender</label><select id="f-gender"><option value="">Select...</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
+                    <div class="form-group bio-wide"><label for="f-school">School name</label><input type="text" id="f-school"></div>
+                    <div class="form-group bio-wide"><label for="f-la">Local authority or client</label><select id="f-la"></select></div>
+                    <div class="form-group"><label for="f-allocated">Case allocated</label><input type="date" id="f-allocated"></div>
+                    <div class="form-group"><label for="f-due">Report due date</label><input type="date" id="f-due"></div>
                 </div>
             </div>
 
-            <div class="form-section" style="background: #eef2ff; border: 2px solid #3b82f6; box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.1);">
-                <div class="form-section-title" style="color: #1e40af; border-bottom-color: #3b82f6;">🚀 Questionnaire Tracking (High Priority)</div>
+            <div id="case-questionnaires" class="form-section" style="background: #eef2ff; border: 2px solid #3b82f6; box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.1);">
+                <div class="form-section-title" style="color: #1e40af; border-bottom-color: #3b82f6;">Questionnaires</div>
                 <div class="form-row-line">
                     <div class="form-group"><label>School Sent</label><input type="date" id="f-q-school-sent"></div>
                     <div class="form-group"><label>School Rec'd</label><input type="date" id="f-q-school-recd"></div>
@@ -207,34 +367,44 @@
                 </div>
             </div>
 
-            <div class="form-row-line" style="grid-template-columns: 1fr 1fr;">
-                <div class="form-section">
-                    <div class="form-section-title">🏠 Parent 1 Details</div>
-                    <div class="form-group"><label>Name</label><input type="text" id="f-p1-name"></div>
-                    <div class="form-group"><label>Address</label><textarea id="f-p1-addr" rows="2"></textarea></div>
-                    <div class="form-group"><label>Telephone</label><input type="text" id="f-p1-tel"></div>
-                    <div class="form-group"><label>Email</label><input type="email" id="f-p1-email"></div>
-                </div>
-                <div class="form-section">
-                    <div class="form-section-title">🏠 Parent 2 Details</div>
-                    <div class="form-group"><label>Name</label><input type="text" id="f-p2-name"></div>
-                    <div class="form-group"><label>Address</label><textarea id="f-p2-addr" rows="2"></textarea></div>
-                    <div class="form-group"><label>Telephone</label><input type="text" id="f-p2-tel"></div>
-                    <div class="form-group"><label>Email</label><input type="email" id="f-p2-email"></div>
-                </div>
+            <h3 id="case-contacts" class="list-heading">Contacts</h3>
+            <div class="contact-grid">
+                <section class="form-section contact-card">
+                    <div class="form-section-title">Parent or carer 1</div>
+                    <div class="form-group"><label for="f-p1-name">Name</label><input type="text" id="f-p1-name"></div>
+                    <div class="form-group"><label for="f-p1-addr">Address</label><textarea id="f-p1-addr" rows="5"></textarea></div>
+                    <div class="form-group"><label for="f-p1-tel">Telephone</label><input type="tel" id="f-p1-tel"></div>
+                    <div class="form-group"><label for="f-p1-email">Email</label><input type="email" id="f-p1-email"></div>
+                </section>
+                <section class="form-section contact-card">
+                    <div class="form-section-title">Parent or carer 2</div>
+                    <div class="form-group"><label for="f-p2-name">Name</label><input type="text" id="f-p2-name"></div>
+                    <div class="form-group"><label for="f-p2-addr">Address</label><textarea id="f-p2-addr" rows="5"></textarea></div>
+                    <div class="form-group"><label for="f-p2-tel">Telephone</label><input type="tel" id="f-p2-tel"></div>
+                    <div class="form-group"><label for="f-p2-email">Email</label><input type="email" id="f-p2-email"></div>
+                </section>
+                <section class="form-section contact-card">
+                    <div class="form-section-title">Social care or other guardian</div>
+                    <div class="form-group"><label for="f-p3-name">Name</label><input type="text" id="f-p3-name"></div>
+                    <div class="form-group"><label for="f-p3-addr">Address</label><textarea id="f-p3-addr" rows="5"></textarea></div>
+                    <div class="form-group"><label for="f-p3-tel">Telephone</label><input type="tel" id="f-p3-tel"></div>
+                    <div class="form-group"><label for="f-p3-email">Email</label><input type="email" id="f-p3-email"></div>
+                    <div class="form-group"><label for="f-p3-role">Role or relationship</label><input type="text" id="f-p3-role"></div>
+                </section>
             </div>
-
-            <div class="form-section">
-                <div class="form-section-title">🏫 SENCo Contact</div>
-                <div class="form-row-line">
-                    <div class="form-group"><label>SENCo Name</label><input type="text" id="f-senco-name"></div>
-                    <div class="form-group"><label>SENCo Email</label><input type="email" id="f-senco-email"></div>
-                    <div class="form-group"><label>SENCo Telephone</label><input type="text" id="f-senco-tel"></div>
+            <section class="form-section">
+                <div class="form-section-title">SENDCo contact</div>
+                <div class="bio-grid">
+                    <div class="form-group bio-wide"><label for="f-senco-name">SENDCo name</label><input type="text" id="f-senco-name"></div>
+                    <div class="form-group bio-wide"><label for="f-senco-email">SENDCo email</label><input type="email" id="f-senco-email"></div>
+                    <div class="form-group"><label for="f-senco-tel">Telephone</label><input type="tel" id="f-senco-tel"></div>
+                    <div class="form-group"><label for="f-senco-days">Working days</label><input type="text" id="f-senco-days"></div>
+                    <div class="form-group bio-wide"><label for="f-senco-time">Best time to contact</label><input type="text" id="f-senco-time"></div>
                 </div>
-            </div>
+            </section>
 
-            <div class="form-section">
-                <div class="form-section-title">🧠 Needs & Diagnosis</div>
+            <div id="case-needs" class="form-section">
+                <div class="form-section-title">Needs and diagnosis</div>
                 <div class="checkbox-group">
                     <label class="checkbox-item"><input type="checkbox" name="ehc_need" value="Communication and Interaction"> 1. Communication and Interaction</label>
                     <label class="checkbox-item"><input type="checkbox" name="ehc_need" value="Cognition and Learning"> 2. Cognition and Learning</label>
@@ -245,8 +415,8 @@
             </div>
 
             <div class="form-row-line">
-                <div class="form-section">
-                    <div class="form-section-title">📊 Milestones</div>
+                <div id="case-milestones" class="form-section">
+                    <div class="form-section-title">Milestones</div>
                     <div class="form-row-line" style="grid-template-columns: 1fr 1fr;">
                         <div class="form-group"><label>Assessment Date</label><input type="date" id="f-assess"></div>
                         <div class="form-group"><label>Draft Sent</label><input type="date" id="f-draft"></div>
@@ -254,16 +424,16 @@
                         <div class="form-group"><label>Mediation Date</label><input type="date" id="f-mediation"></div>
                     </div>
                 </div>
-                <div class="form-section">
-                    <div class="form-section-title">💰 Finance</div>
+                <div id="case-finance" class="form-section">
+                    <div class="form-section-title">Finance</div>
                     <div class="form-group"><label>Invoice Sent Date</label><input type="date" id="f-inv-sent"></div>
                     <div class="form-group"><label>Invoice Paid Date</label><input type="date" id="f-inv-paid"></div>
                     <div class="form-group"><label>Fee Amount (£)</label><input type="number" id="f-fee" placeholder="0.00"></div>
                 </div>
             </div>
 
-            <div class="form-section">
-                <div class="form-section-title">💬 Communication Log</div>
+            <div id="case-log" class="form-section">
+                <div class="form-section-title">Communication log</div>
                 <div style="display: flex; gap: 10px; margin-bottom: 15px;">
                     <textarea id="log-new-text" style="flex: 1; height: 60px;" placeholder="New entry..."></textarea>
                     <button class="btn btn-primary" onclick="addLogEntry()">Add</button>
@@ -273,7 +443,7 @@
 
             <div style="text-align: right; display: flex; justify-content: space-between;">
                 <button class="btn btn-danger" onclick="deleteCase()">🗑️ Delete</button>
-                <div style="display:flex; gap:10px;"><button class="btn btn-outline" onclick="closeModal('case-modal')">Cancel</button><button class="btn btn-primary" onclick="saveCase()">💾 Save</button></div>
+                <button class="btn btn-outline" onclick="clearCaseRecord()">Clear form</button>
             </div>
         </div>
     </div>
@@ -285,21 +455,170 @@
             <div class="form-section-title">⚙️ Settings & Invoicing</div>
             <div class="form-group"><label>Local Authorities (Comma separated)</label><textarea id="set-las" rows="2"></textarea></div>
             <div style="margin-top: 25px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                <button class="btn btn-outline" onclick="backupFullSystem()">💾 Export Backup (JSON)</button>
+                <button class="btn btn-outline" onclick="backupFullSystem()">💾 Export Encrypted Backup</button>
                 <button class="btn btn-outline" onclick="triggerRestore()">📥 Restore Backup</button>
-                <input type="file" id="restore-input" class="hidden" accept=".json" onchange="restoreFullSystem(event)">
             </div>
             <div style="text-align: right; margin-top: 1.5rem;"><button class="btn btn-primary" onclick="saveSettings()">Save & Close</button></div>
         </div>
     </div>
 </div>
 
+<dialog id="restore-dialog" aria-labelledby="restore-title">
+    <form id="restore-form">
+        <h2 id="restore-title">Unlock backup</h2>
+        <label><span id="restore-credential-label">Backup PIN</span> <input id="restore-password" type="password" autocomplete="off" required></label>
+        <p id="restore-status" role="status"></p>
+        <button type="button" class="btn btn-outline" onclick="byId('restore-dialog').close()">Cancel</button>
+        <button class="btn btn-primary" id="restore-submit">Continue</button>
+    </form>
+</dialog>
+</div>
 <script>
 let calendarOffset = 0, currentTab = 'dashboard', currentLogs = [], currentFilter = 'all';
 const DB_NAME = 'ep_manager_v2026';
 
-const getCases = () => JSON.parse(localStorage.getItem(DB_NAME + '_data')) || [];
-const getSettings = () => JSON.parse(localStorage.getItem(DB_NAME + '_sets')) || { las: "LA 1, LA 2, Private" };
+const VAULT = DB_NAME + '_vault';
+const defaultSettings = {las: "LA 1, LA 2, Private"};
+const rounds = 600000;
+const utf8 = new TextEncoder();
+let vaultData, vaultKey, vaultSalt, expectedVault, writing = false;
+const byId = id => document.getElementById(id);
+const getCases = () => vaultData.cases;
+const getSettings = () => vaultData.settings;
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const to64 = bytes => {
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i,i+8192));
+    return btoa(text);
+};
+const from64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+function validateRecords(data) {
+    const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+    if (!obj(data) || !Array.isArray(data.cases) || !obj(data.settings) ||
+        typeof data.settings.las !== 'string') throw Error('Invalid backup.');
+    const ids = new Set();
+    for (const record of data.cases) {
+        if (!obj(record) || typeof record.id !== 'string' || !record.id || ids.has(record.id)) throw Error('Invalid case.');
+        ids.add(record.id);
+        for (const [field, value] of Object.entries(record)) {
+            const valid = field === 'logs' ?
+                Array.isArray(value) && value.every(log => obj(log) && typeof log.timestamp === 'string' && typeof log.content === 'string') :
+                field === 'ehcNeeds' ? Array.isArray(value) && value.every(need => typeof need === 'string') :
+                typeof value === 'string';
+            if (!valid) throw Error('Invalid case field.');
+        }
+    }
+    return data;
+}
+function readEnvelope(text) {
+    const envelope = JSON.parse(text);
+    if (envelope?.format !== 'ep-case-manager-vault' || ![1,2].includes(envelope.version) ||
+        typeof envelope.salt !== 'string' || typeof envelope.iv !== 'string' || typeof envelope.data !== 'string' ||
+        from64(envelope.salt).length !== 16 || from64(envelope.iv).length !== 12) throw Error('Invalid encrypted backup.');
+    return envelope;
+}
+async function deriveKey(password, salt) {
+    const secret = await crypto.subtle.importKey('raw',utf8.encode(password),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:from64(salt),iterations:rounds,hash:'SHA-256'},
+        secret,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function decryptRecords(envelope, key) {
+    const bytes = await crypto.subtle.decrypt({name:'AES-GCM',iv:from64(envelope.iv)},key,from64(envelope.data));
+    return validateRecords(JSON.parse(new TextDecoder().decode(bytes)));
+}
+async function persist(next, key = vaultKey, salt = vaultSalt) {
+    if (writing) throw Error('Please wait for the current save.');
+    writing = true;
+    try {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const bytes = await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf8.encode(JSON.stringify(next)));
+        const encoded = JSON.stringify({format:'ep-case-manager-vault',version:2,salt,iv:to64(iv),data:to64(new Uint8Array(bytes))});
+        if (localStorage.getItem(VAULT) !== expectedVault) throw Error('Records changed in another tab. Reload before saving.');
+        localStorage.setItem(VAULT,encoded);
+        expectedVault = encoded;
+        vaultKey = key;
+        vaultSalt = salt;
+        vaultData = next;
+    } finally { writing = false; }
+}
+async function saveVault(next) {
+    try { await persist(next); return true; }
+    catch (error) { alert('Save failed. ' + error.message); return false; }
+}
+function showGate() {
+    if (!globalThis.crypto?.subtle) {
+        byId('vault-hint').textContent = 'Encryption is unavailable here. Open this file in a modern browser or over HTTPS.';
+        return;
+    }
+    try { expectedVault = localStorage.getItem(VAULT); }
+    catch { byId('vault-hint').textContent = 'Browser storage is unavailable. Open this file in a regular browser window.'; return; }
+    let envelope;
+    try { envelope = expectedVault === null ? null : readEnvelope(expectedVault); }
+    catch { byId('vault-hint').textContent = 'The local records could not be read. They have been left in place.'; return; }
+    const setup = envelope === null;
+    const migrate = envelope?.version === 1;
+    const choosePin = setup || migrate;
+    byId('vault-title').textContent = choosePin ? 'Set a four-digit case PIN' : 'Unlock EP Case Manager';
+    byId('vault-hint').textContent = migrate ?
+        'Enter your current case password once, then choose and confirm a new PIN. Earlier backups still use their original password.' :
+        setup ? 'Choose and confirm a four-digit PIN. Keep it somewhere safe so you can reopen your records.' :
+        'Enter your four-digit PIN to open your saved records.';
+    byId('vault-legacy-label').hidden = !migrate;
+    byId('vault-legacy').required = migrate;
+    byId('vault-pin-label').textContent = choosePin ? 'New case PIN' : 'Case PIN';
+    byId('vault-confirm').hidden = !choosePin;
+    byId('vault-confirm-input').required = choosePin;
+    byId('vault-submit').disabled = false;
+    byId('vault-form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const pin = byId('vault-password').value, submit = byId('vault-submit');
+        if (submit.disabled) return;
+        if (!/^[0-9]{4}$/.test(pin) || (choosePin && pin !== byId('vault-confirm-input').value)) {
+            byId('vault-status').textContent = choosePin ? 'Enter the same four-digit PIN twice.' : 'Enter a four-digit PIN.';
+            return;
+        }
+        submit.disabled = true;
+        try {
+            if (choosePin) {
+                const records = migrate ?
+                    await decryptRecords(envelope, await deriveKey(byId('vault-legacy').value,envelope.salt)) :
+                    validateRecords({
+                        cases: JSON.parse(localStorage.getItem(DB_NAME+'_data')) ?? [],
+                        settings: JSON.parse(localStorage.getItem(DB_NAME+'_sets')) ?? defaultSettings
+                    });
+                const salt = to64(crypto.getRandomValues(new Uint8Array(16)));
+                await persist(records, await deriveKey(pin,salt), salt);
+            } else {
+                const key = await deriveKey(pin,envelope.salt);
+                vaultData = await decryptRecords(envelope,key);
+                vaultSalt = envelope.salt;
+                vaultKey = key;
+            }
+            let cleanupFailed = false;
+            try {
+                localStorage.removeItem(DB_NAME+'_data');
+                localStorage.removeItem(DB_NAME+'_sets');
+            } catch { cleanupFailed = true; }
+            byId('vault-form').reset();
+            byId('vault-gate').hidden = true;
+            byId('case-app').hidden = false;
+            renderDashboard();
+            if (cleanupFailed) alert('The encrypted records are saved, but the browser did not remove the old unencrypted data.');
+        } catch {
+            byId('vault-status').textContent = setup ?
+                'The encrypted store could not be created. The existing records have been kept. Reload to try again.' :
+                migrate ? 'Could not switch to a PIN. Check your current password and try again. Your records were kept.' :
+                'Could not unlock the cases. Check the PIN and try again.';
+        } finally { submit.disabled = false; }
+    });
+}
+function lockCases() {
+    if (writing) return;
+    if ((!byId('case-modal').classList.contains('hidden') || !byId('settings-modal').classList.contains('hidden')) &&
+        !confirm('Lock and discard any unsaved changes?')) return;
+    location.reload();
+}
 
 function formatToUK(isoDate) {
     if (!isoDate) return 'N/A';
@@ -307,48 +626,41 @@ function formatToUK(isoDate) {
     return `${d}/${m}/${y}`;
 }
 
-function getNowGMT() {
-    const now = new Date();
-    return new Date(now.getTime() + now.getTimezoneOffset() * 60000);
+const ukDateFormat = new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'
+});
+const ukTimeFormat = new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+function todayInUK(now = new Date()) {
+    const parts = Object.fromEntries(ukDateFormat.formatToParts(now).map(p => [p.type,p.value]));
+    return parseDate(parts.year+'-'+parts.month+'-'+parts.day);
 }
-
-function formatFullTimestampUK(dateObj) {
-    return `${dateObj.getUTCDate().toString().padStart(2,'0')}/${(dateObj.getUTCMonth()+1).toString().padStart(2,'0')}/${dateObj.getUTCFullYear()} ${dateObj.getUTCHours().toString().padStart(2,'0')}:${dateObj.getUTCMinutes().toString().padStart(2,'0')}`;
+function parseDate(text) {
+    if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+    const day = new Date(text+'T00:00:00Z');
+    return Number.isFinite(+day) && day.toISOString().slice(0,10) === text ? day : null;
 }
-
+function formatFullTimestampUK(date) {
+    return ukTimeFormat.format(date).replace(',','');
+}
+function ageAndCohort(dobValue, today) {
+    const dob = parseDate(dobValue);
+    if (!dob || dob > today) return null;
+    const year = today.getUTCFullYear(), month = today.getUTCMonth();
+    let months = (year - dob.getUTCFullYear())*12 + month - dob.getUTCMonth();
+    const lastDay = new Date(Date.UTC(year,month+1,0)).getUTCDate();
+    if (today.getUTCDate() < Math.min(dob.getUTCDate(),lastDay)) months--;
+    const academicStart = month >= 8 ? year : year-1;
+    const ageAtCutoff = academicStart - dob.getUTCFullYear() - Number(dob.getUTCMonth() >= 8);
+    const schoolYear = ageAtCutoff < 3 ? 'Pre-school' : ageAtCutoff === 3 ? 'Nursery' :
+        ageAtCutoff === 4 ? 'Reception' : ageAtCutoff <= 17 ? 'Year '+(ageAtCutoff-4) : 'Post-18 (check placement)';
+    return {years:Math.floor(months/12),months:months%12,schoolYear};
+}
 function autoCalculateAge() {
-    const dobValue = document.getElementById('f-dob').value; 
-    if (!dobValue) return;
-    
-    const dob = new Date(dobValue + 'T00:00:00Z'); 
-    const today = getNowGMT();
-    
-    // 1. Calculate Actual Current Age
-    let y = today.getUTCFullYear() - dob.getUTCFullYear();
-    let m = today.getUTCMonth() - dob.getUTCMonth();
-    if (m < 0 || (m === 0 && today.getUTCDate() < dob.getUTCDate())) { y--; m += 12; }
-    document.getElementById('age-display').innerText = `Age: ${y}y ${m}m`;
-
-    // 2. Accurate UK School Year Calculation (Age on Aug 31st)
-    // Determine the start of the CURRENT academic year
-    let academicYearStartYear = today.getUTCMonth() >= 8 ? today.getUTCFullYear() : today.getUTCFullYear() - 1;
-    let targetAug31 = new Date(Date.UTC(academicYearStartYear, 7, 31)); // Aug 31 of that start year
-    
-    let ageOnAug31 = academicYearStartYear - dob.getUTCFullYear();
-    // If birthday is after Aug 31st, they were one year younger on that date
-    if (dob > targetAug31) {
-        ageOnAug31--;
-    }
-
-    const ukYearMap = {
-        3: "Nursery 1", 4: "Nursery 2", 5: "Reception", 
-        6: "Year 1", 7: "Year 2", 8: "Year 3", 9: "Year 4", 10: "Year 5", 11: "Year 6", 
-        12: "Year 7", 13: "Year 8", 14: "Year 9", 15: "Year 10", 16: "Year 11", 
-        17: "Year 12", 18: "Year 13", 19: "Year 14"
-    };
-
-    const suggested = ukYearMap[ageOnAug31] || (ageOnAug31 > 19 ? "Post-19" : "Pre-School");
-    document.getElementById('year-suggestion').innerText = `Suggested: ${suggested}`;
+    const result = ageAndCohort(byId('f-dob').value,todayInUK());
+    byId('age-display').textContent = result ? `Age: ${result.years}y ${result.months}m` : 'Age: --';
+    byId('year-suggestion').textContent = result ? 'Suggested (England): '+result.schoolYear : 'Suggested (England): --';
 }
 
 async function copyCaseToClipboard() {
@@ -357,16 +669,16 @@ async function copyCaseToClipboard() {
     const getCheckboxes = () => Array.from(document.querySelectorAll('input[name="ehc_need"]:checked')).map(cb => cb.value).join(', ') || 'None';
     const ageText = document.getElementById('age-display').innerText.replace('Age: ', '');
     const lastMod = document.getElementById('last-mod-display').innerText;
-    const row = (label, value) => `<tr><td style="width:130px; font-weight:bold; vertical-align:top; border:0; padding:0;">${label}:</td><td style="font-weight:normal; vertical-align:top; border:0; padding:0;">${value}</td></tr>`;
+    const row = (label, value) => `<tr><td style="width:130px; font-weight:bold; vertical-align:top; border:0; padding:0;">${escapeHTML(label)}:</td><td style="font-weight:normal; vertical-align:top; border:0; padding:0;">${escapeHTML(value)}</td></tr>`;
 
     const logsHtml = currentLogs.map(l => 
-        `<tr><td style="font-weight:bold; vertical-align:top; padding:0; width:130px;">[${l.timestamp}]</td><td style="font-weight:normal; vertical-align:top; padding:0;">${l.content}</td></tr>`
+        `<tr><td style="font-weight:bold; vertical-align:top; padding:0; width:130px;">[${escapeHTML(l.timestamp)}]</td><td style="font-weight:normal; vertical-align:top; padding:0;">${escapeHTML(l.content)}</td></tr>`
     ).join('') || '<tr><td colspan="2">No entries.</td></tr>';
 
     const htmlContent = `
         <div style="font-family: Arial, sans-serif; font-size: 13px; color: #000; line-height: 1.2;">
-            <p style="font-size: 16px; margin:0 0 10px 0;"><strong>${getVal('f-la')} - ${getVal('f-name')}</strong></p>
-            <p style="font-size: 11px; color: #666; margin-bottom: 10px;">${lastMod}</p>
+            <p style="font-size: 16px; margin:0 0 10px 0;"><strong>${escapeHTML(getVal('f-la'))} - ${escapeHTML(getVal('f-name'))}</strong></p>
+            <p style="font-size: 11px; color: #666; margin-bottom: 10px;">${escapeHTML(lastMod)}</p>
             
             <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>DATES</strong></p>
             <table style="width:100%; border-collapse: collapse; border:0;">
@@ -412,11 +724,22 @@ async function copyCaseToClipboard() {
                 ${row('Email', getVal('f-p2-email'))}
             </table>
 
-            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>SENCo</strong></p>
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>SOCIAL CARE OR OTHER GUARDIAN</strong></p>
+            <table style="width:100%; border-collapse: collapse; border:0;">
+                ${row('Name', getVal('f-p3-name'))}
+                ${row('Role or relationship', getVal('f-p3-role'))}
+                ${row('Address', getVal('f-p3-addr'))}
+                ${row('Tel', getVal('f-p3-tel'))}
+                ${row('Email', getVal('f-p3-email'))}
+            </table>
+
+            <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>SENDCo</strong></p>
             <table style="width:100%; border-collapse: collapse; border:0;">
                 ${row('Name', getVal('f-senco-name'))}
                 ${row('Email', getVal('f-senco-email'))}
                 ${row('Tel', getVal('f-senco-tel'))}
+                ${row('Working days', getVal('f-senco-days'))}
+                ${row('Best time to contact', getVal('f-senco-time'))}
             </table>
 
             <p style="text-decoration:underline; margin: 10px 0 5px 0;"><strong>FINANCE</strong></p>
@@ -434,118 +757,456 @@ async function copyCaseToClipboard() {
 
     try {
         const blob = new Blob([htmlContent], { type: 'text/html' });
-        const plainText = htmlContent.replace(/<[^>]+>/g, '').trim();
+        const plainMarkup = htmlContent.replace(/<\/(p|tr)>/g,'$&\n').replace(/<\/td>/g,'$&\t');
+        const plainText = new DOMParser().parseFromString(plainMarkup,'text/html').body.textContent.trim();
         const textBlob = new Blob([plainText], { type: 'text/plain' });
         await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob, 'text/plain': textBlob })]);
-        const btn = document.querySelector('.btn-info');
-        btn.innerText = "✅ Copied (GMT UK)";
-        setTimeout(() => btn.innerText = "📋 Copy Info", 2000);
+        const btn = document.querySelector('.case-actions button');
+        btn.innerText = "✅ Copied";
+        setTimeout(() => btn.innerText = "Copy info", 2000);
     } catch (e) { alert("Copy failed."); }
 }
 
-function parseMagicPaste() {
-    const text = document.getElementById('magic-paste-box').value; if (!text) return;
-    const maps = { 'f-name': ["Name", "Child Name"], 'f-school': ["School", "Setting"], 'f-p1-name': ["Parent", "Guardian"], 'f-senco-name': ["SENCO"] };
-    for (let id in maps) { for (let p of maps[id]) { const reg = new RegExp(p + "\\s*[:\\-]?\\s*([^\\n,;]+)", "i"); const m = text.match(reg); if (m) { document.getElementById(id).value = m[1].trim(); break; } } }
+const addedContactFields = {
+    'f-p3-role':'p3Role', 'f-p3-name':'p3Name', 'f-p3-addr':'p3Addr',
+    'f-p3-tel':'p3Tel', 'f-p3-email':'p3Email',
+    'f-senco-days':'sencoDays', 'f-senco-time':'sencoTime'
+};
+const pasteLabels = {
+    'f-name':['Child name','Child full name','Pupil name','Young person name','Child’s name','Pupil’s name','Name of child','Name of pupil','Name of young person'],
+    'f-dob':['DOB','Date of birth','Child DOB','Child date of birth','Pupil date of birth','Birth date','D.O.B.'],
+    'f-year':['Year group','School year','Year'],
+    'f-gender':['Gender'],
+    'f-school':['School','School name','Educational setting','Setting','Current school','School attended','Name of school','Current setting'],
+    'f-la':['Local authority','Local authority/client','LA','Client'],
+    'f-allocated':['Case allocated','Date allocated'],
+    'f-due':['Report due date','Due date','Report deadline','Report due','Advice due date'],
+    'f-assess':['Assessment date','Date of assessment'],
+    'f-q-school-sent':['School questionnaire sent','School sent','School Q sent'],
+    'f-q-school-recd':['School questionnaire received','School received','School Q recd'],
+    'f-q-parent-sent':['Parent questionnaire sent','Parent sent','Parent Q sent'],
+    'f-q-parent-recd':['Parent questionnaire received','Parent received','Parent Q recd'],
+    'f-q-child-sent':['Child questionnaire sent','Child sent','Child Q sent'],
+    'f-q-child-recd':['Child questionnaire received','Child received','Child Q recd'],
+    'f-draft':['Draft sent','Draft sent date'], 'f-final':['Final sent','Final sent date'],
+    'f-mediation':['Mediation date'],
+    'f-diagnosis':['Diagnosis','Diagnoses','Confirmed diagnosis','Known diagnoses'],
+    'f-p1-name':['Parent 1 name','Parent or carer 1 name','Parent 1'],
+    'f-p1-addr':['Parent 1 address'], 'f-p1-tel':['Parent 1 telephone','Parent 1 phone','Parent 1 tel'],
+    'f-p1-email':['Parent 1 email','Parent 1 email address'],
+    'f-p2-name':['Parent 2 name','Parent or carer 2 name','Parent 2'],
+    'f-p2-addr':['Parent 2 address'], 'f-p2-tel':['Parent 2 telephone','Parent 2 phone','Parent 2 tel'],
+    'f-p2-email':['Parent 2 email','Parent 2 email address'],
+    'f-p3-role':['Additional contact role','Social care role','Guardian relationship'],
+    'f-p3-name':['Additional contact name','Social worker name','Guardian name','Other guardian name'],
+    'f-p3-addr':['Additional contact address','Social care address','Guardian address'],
+    'f-p3-tel':['Additional contact telephone','Additional contact phone','Social worker phone','Guardian phone'],
+    'f-p3-email':['Additional contact email','Social worker email','Guardian email'],
+    'f-senco-name':['SENDCo name','SENDCo','SENCo name','SENCo','SEN coordinator name','Special educational needs coordinator'],
+    'f-senco-email':['SENDCo email','SENCo email','SENDCo email address','SENCo email address'],
+    'f-senco-tel':['SENDCo telephone','SENDCo phone','SENCo telephone','SENCo phone','SENCo tel'],
+    'f-senco-days':['SENDCo working days','SENCo working days','SENDCo work days','SENCo work days'],
+    'f-senco-time':['SENDCo best time to contact','SENCo best time to contact','SENDCo best time','SENCo best time']
+};
+function normalisePasteLabel(label) {
+    return label.trim().toLowerCase().replace(/\*\*|['’]/g,'').replace(/[\s_-]+/g,' ');
 }
-
-function applyFilter(f, el) { 
-    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active')); 
-    el.classList.add('active'); 
-    currentFilter = f; 
-    handleSearch(); 
-}
-
-function handleSearch() { 
-    if(currentTab==='dashboard') renderDashboard(); 
-    else renderAllCases(); 
-}
-
-function switchTab(t) { 
-    currentTab = t; 
-    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active')); 
-    document.getElementById('tab-'+t).classList.add('active'); 
-    document.getElementById('view-dashboard').classList.toggle('hidden', t !== 'dashboard'); 
-    document.getElementById('view-cases').classList.toggle('hidden', t !== 'cases'); 
-    handleSearch(); 
-}
-
-function updateWorkloadStats(cases) {
-    const active = cases.filter(c => !c.final);
-    const drafting = active.filter(c => c.assess && !c.draft);
-    const pendingFinal = active.filter(c => c.draft && !c.final);
-    const unpaid = cases.filter(c => c.final && !c.invPaid);
-    
-    document.getElementById('stats-content').innerHTML = `
-        <div class="stat-row">Active Total: <span class="stat-val">${active.length}</span></div>
-        <div class="stat-row">Drafting Phase: <span class="stat-val">${drafting.length}</span></div>
-        <div class="stat-row">Pending Final: <span class="stat-val">${pendingFinal.length}</span></div>
-        <div class="stat-row">Unpaid Invoices: <span class="stat-val">${unpaid.length}</span></div>
-    `;
-}
-
-function generateCaseCardHtml(c) {
-    const isDone = !!c.final;
-    const today = getNowGMT(); today.setUTCHours(0,0,0,0);
-    let cd = ''; if(c.due && !isDone) {
-        const dueDate = new Date(c.due + 'T00:00:00Z');
-        const diff = Math.ceil((dueDate - today) / 864e5);
-        cd = `<span class="countdown-badge ${diff < 7 ? 'cd-overdue' : 'cd-remaining'}">${diff < 0 ? 'OVERDUE' : diff + ' days left'}</span>`;
+const pasteFields = new Map(Object.entries(pasteLabels).flatMap(([id,labels]) =>
+    labels.map(label => [normalisePasteLabel(label),id])));
+function renderPasteGuide() {
+    const groups = [
+        ['Child and education', ['f-name','f-dob','f-year','f-gender','f-school','f-la','f-diagnosis']],
+        ['Case dates', ['f-allocated','f-due','f-assess','f-draft','f-final','f-mediation']],
+        ['Questionnaire tracking', Object.keys(pasteLabels).filter(id => id.startsWith('f-q-'))],
+        ['Parent or carer 1', Object.keys(pasteLabels).filter(id => id.startsWith('f-p1-'))],
+        ['Parent or carer 2', Object.keys(pasteLabels).filter(id => id.startsWith('f-p2-'))],
+        ['Social care or other guardian', Object.keys(pasteLabels).filter(id => id.startsWith('f-p3-'))],
+        ['SENDCo and availability', Object.keys(pasteLabels).filter(id => id.startsWith('f-senco-'))]
+    ];
+    const guide = byId('paste-guide-list');
+    guide.replaceChildren();
+    for (const [title,fields] of groups) {
+        const section = document.createElement('section'), heading = document.createElement('h3');
+        const list = document.createElement('ul');
+        heading.textContent = title;
+        for (const id of fields) {
+            const item = document.createElement('li');
+            item.textContent = pasteLabels[id][0];
+            list.append(item);
+        }
+        section.append(heading,list);
+        guide.append(section);
     }
-
-    const qLabel = (sent, recd, label) => {
-        if (recd) return `<span class="q-pill received">${label} ✔</span>`;
-        if (sent) return `<span class="q-pill sent">${label} ✉</span>`;
-        return `<span class="q-pill missing">${label} ✖</span>`;
+    byId('paste-guide-count').textContent = '('+groups.flatMap(([,fields])=>fields).length+' fields)';
+}
+const pasteSections = new Map([
+    ['child','child'],['child details','child'],['pupil details','child'],
+    ['parent 1','p1'],['parent 1 details','p1'],['parent or carer 1','p1'],
+    ['parent 2','p2'],['parent 2 details','p2'],['parent or carer 2','p2'],
+    ['additional contact','p3'],['social care','p3'],['social worker','p3'],['other guardian','p3'],
+    ['social care or other guardian','p3'],['senco','senco'],['sendco','senco'],
+    ['senco contact','senco'],['sendco contact','senco']
+]);
+function pasteSectionField(section,label) {
+    if (section === 'child') return ['name','full name'].includes(label) ? 'f-name' : undefined;
+    if (!section) return undefined;
+    const suffix = {
+        name:'name','full name':'name', address:'addr', telephone:'tel', phone:'tel', tel:'tel','phone number':'tel',
+        email:'email','email address':'email',role:'role',relationship:'role',
+        'working days':'days','work days':'days','best time':'time','best time to contact':'time'
+    }[label];
+    const id = 'f-'+section+'-'+suffix;
+    return pasteLabels[id] ? id : undefined;
+}
+function readMagicPaste(text) {
+    const fields = new Map(), ambiguous = new Set();
+    let section, pending, buffered = [];
+    function commit() {
+        const value = buffered.join('\n').trim();
+        if (pending && value) {
+            if (fields.has(pending) && fields.get(pending) !== value) ambiguous.add(pending);
+            fields.set(pending,value);
+        }
+        pending = undefined;
+        buffered = [];
+    }
+    for (const raw of text.replace(/\r\n?/g,'\n').split('\n')) {
+        const line = raw.trim();
+        if (!line) { commit(); continue; }
+        const pair = line.match(/^([^:\t]+?)(?:\t+|[:=]\s*|\s[-–—]\s+| {2,})(.*)$/);
+        const label = normalisePasteLabel(pair ? pair[1] : line);
+        const heading = pasteSections.get(label);
+        if (heading && (!pair || !pair[2].trim())) { commit(); section = heading; continue; }
+        const direct = section && section !== 'child' && ['dob','date of birth','birth date','d.o.b.'].includes(label) ? undefined : pasteFields.get(label);
+        const id = direct || pasteSectionField(section,label);
+        if (id) {
+            commit();
+            pending = id;
+            if (pair && pair[2].trim()) buffered.push(pair[2].trim());
+            if (direct && section && !id.startsWith('f-'+section+'-') && section !== 'child') section = undefined;
+        } else if (pair && /^[\p{L}][\p{L}\p{N} /&().'-]{0,38}$/u.test(pair[1].trim())) {
+            commit();
+            section = undefined;
+        } else if (pending && (!buffered.length || pending.endsWith('-addr'))) {
+            buffered.push(line);
+        } else {
+            commit();
+            section = undefined;
+        }
+    }
+    commit();
+    return {fields,ambiguous};
+}
+function cleanPasteValue(input,value) {
+    if (input.type === 'date') return pasteDate(value);
+    if (input.type === 'email') {
+        const emails = [...new Set(value.match(pasteEmail) || [])];
+        return emails.length === 1 ? emails[0] : '';
+    }
+    if (input.type === 'tel') {
+        const phones = [...new Set(value.match(pastePhone) || [])];
+        return phones.length === 1 ? phones[0] : '';
+    }
+    if (input.tagName === 'SELECT') {
+        if (input.id === 'f-year') {
+            const year = value.match(/^(?:Year\s*|Y\s*)?(\d{1,2})$/i);
+            if (year) value = 'Year '+Number(year[1]);
+        }
+        return Array.from(input.options).find(option => option.value && option.value.toLowerCase() === value.toLowerCase())?.value || '';
+    }
+    return value;
+}
+const pasteDateText = String.raw`(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}|\d{1,2}(?:st|nd|rd|th)?[\s-]+[A-Za-z]{3,9}[\s,-]+\d{4})`;
+const pastePerson = String.raw`(?:\p{Lu}[\p{L}'’.-]+(?:[ \t]+\p{Lu}[\p{L}'’.-]+){0,4})`;
+const pasteEmail = /[\w.!#$%&'*+/=?^\x60{|}~-]+@[\w-]+(?:\.[\w-]+)+/gi;
+const pastePhone = /(?:\+44[ \t]?(?:\(0\)[ \t]?)?|0)(?:[\d(). -]){8,20}\d/g;
+function pasteDate(value) {
+    let candidate = value.trim();
+    const uk = candidate.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);
+    const written = candidate.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+)[\s,-]+(\d{4})$/i);
+    if (uk) candidate = uk[3]+'-'+uk[2].padStart(2,'0')+'-'+uk[1].padStart(2,'0');
+    if (written) {
+        const names = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+        const month = names.findIndex(name => [name,name.slice(0,3),...(name==='september'?['sept']:[])].includes(written[2].toLowerCase()));
+        if (month < 0) return '';
+        candidate = written[3]+'-'+String(month+1).padStart(2,'0')+'-'+written[1].padStart(2,'0');
+    }
+    return parseDate(candidate) ? candidate : '';
+}
+function tidyReferralText(text) {
+    return text.replace(/\r\n?/g,'\n').replace(/[\u00A0\u202F]/g,' ').replace(/[\u200B\uFEFF]/g,'')
+        .split('\n').map(line => line.trim().replace(/^>+[ \t]*/,'').replace(/^(?:[•▪●]\s*|[-*]\s+)/,''))
+        .map(line => {
+            const cells = line.replace(/^\||\|$/g,'').split('|').map(cell=>cell.trim()).filter(Boolean);
+            return line.includes('|') && cells.length===2 && pasteFields.has(normalisePasteLabel(cells[0])) ?
+                cells.join('\t') : line;
+        }).join('\n');
+}
+function extractReferral(text) {
+    const prepared = tidyReferralText(text);
+    const {fields,ambiguous} = readMagicPaste(prepared);
+    const sources = new Map([...fields.keys()].map(id=>[id,'Label or section']));
+    const conflicts = new Set(ambiguous);
+    const explicit = (id,value,source) => {
+        value = value.trim().replace(/^[“"]|[”"]$/g,'');
+        if (!value) return;
+        const existing = fields.get(id);
+        if (existing) {
+            const field = byId(id);
+            const left = cleanPasteValue(field,existing) || existing;
+            const right = cleanPasteValue(field,value) || value;
+            if (left.toLowerCase() !== right.toLowerCase()) conflicts.add(id);
+        } else {
+            fields.set(id,value);
+            sources.set(id,source);
+        }
     };
-
-    const qStatus = isDone ? '' : `
-        <div class="q-status-bar">
-            ${qLabel(c.qSchoolSent, c.qSchoolRecd, 'SCH')}
-            ${qLabel(c.qParentSent, c.qParentRecd, 'PAR')}
-            ${qLabel(c.qChildSent, c.qChildRecd, 'CHI')}
-        </div>`;
-
-    return `<div class="case-card ${isDone ? 'completed-card' : ''}" onclick="openCaseForm('${c.id}')">
-        <div>
-            <strong>${c.name}</strong>
-            <div class="dash-card-info">📍 ${c.la || 'N/A'} | 🏫 ${c.school}</div>
-            ${qStatus}
-        </div>
-        <div style="text-align:right">${cd}</div>
-        <div class="progress-container"><div class="progress-fill" style="width: ${isDone ? 100 : (c.assess ? 50 : 10)}%"></div></div></div>`;
+    const dateRules = [
+        ['f-dob',String.raw`\b(?:d\.?o\.?b\.?|date of birth)\s*(?:(?:is|was)\s+)?[:=–-]?\s*`],
+        ['f-dob',String.raw`\b(?:was born|born)\s+on\s+`],
+        ['f-due',String.raw`\b(?:report (?:is )?due|report deadline)\s*(?:on\s+)?[:=–-]?\s*`],
+        ['f-allocated',String.raw`\b(?:case (?:was )?allocated|allocated)\s+on\s+`],
+        ['f-assess',String.raw`\b(?:assessment (?:is )?(?:booked|scheduled)|assessment took place)\s+(?:for|on)\s+`],
+    ];
+    for (const [id,prefix] of dateRules) {
+        for (const line of prepared.split('\n')) {
+            if (id === 'f-dob' && /\b(?:mother|father|parent|carer|guardian|social worker|senco|sendco)\b/i.test(line) &&
+                !/\b(?:child|pupil|young person|referral for)\b/i.test(line)) continue;
+            if (id === 'f-dob' && /^\s*(?:d\.?o\.?b\.?|date of birth)\s*[:=]/i.test(line)) continue;
+            if (id === 'f-dob' && prefix.includes('was born') &&
+                !/(?:\b(?:child|pupil|young person|referral for)\b|^\s*re:)/i.test(line)) continue;
+            for (const match of line.matchAll(new RegExp(prefix+'('+pasteDateText+')','gi'))) explicit(id,match[1],'Referral wording');
+        }
+    }
+    const sentences = prepared.split(/\n|(?<=[.!?;])\s+(?=[\p{Lu}])/u);
+    for (const sentence of sentences) {
+        const label = sentence.match(/^([^:\t]{1,45})[:\t]/)?.[1];
+        if (label && pasteFields.has(normalisePasteLabel(label))) continue;
+        const child = sentence.match(new RegExp(String.raw`\b(?:re:\s*|[Rr]eferral for\s+|[Tt]he (?:child|pupil)(?:['’]s name)? is\s+)(`+pastePerson+String.raw`)(?=\s*[,;(]|\s+(?:was born|born|is in|attends|is a|currently)|[.!?]?\s*$)`,'u'));
+        if (child) explicit('f-name',child[1].replace(/\.$/,''),'Referral wording');
+        const school = sentence.match(/\b(?:attends\s+|goes\s+to\s+|is currently attending\s+|is on roll at\s+)([^,;.!?\n]{3,120}?)(?=\s+(?:and|in [Yy]ear|where|since)\b|[,;.!?]|$)/i);
+        if (school) explicit('f-school',school[1],'Referral wording');
+        const year = sentence.match(/\b(?:in|currently in)\s+(year\s*\d{1,2}|reception|nursery\s*[12])\b/i);
+        if (year) explicit('f-year',year[1],'Referral wording');
+        const diagnosis = sentence.match(/\b(?:has (?:a |an )?(?:confirmed )?diagnosis of|was diagnosed with)\s+(.{2,120}?)(?=\s+(?:in \d{4}|and (?:is|has|attends)|by the)\b|[.;]|$)/i);
+        if (diagnosis && !/\b(?:possible|suspected|under assessment|awaiting)\b/i.test(diagnosis[1])) explicit('f-diagnosis',diagnosis[1],'Explicit diagnosis in referral');
+        const anchors = [...sentence.matchAll(/\b(?:sendco|senco|sen coordinat(?:or|er)|social worker|social care contact|other guardian|parent\s*[12]|carer\s*[12]|(?:their|his|her|the child(?:'s|’s))\s+(?:mother|father|mum|dad|guardian|parent|carer))\b/gi)];
+        if (anchors.length !== 1) continue;
+        const anchor = anchors[0], role = anchor[0].toLowerCase();
+        if (/\b(?:previous|former)\s*$/i.test(sentence.slice(0,anchor.index))) continue;
+        const slot = /^(?:send?co|sen coordinat)/.test(role) ? 'senco' :
+            /^(?:social|other guardian)/.test(role) ? 'p3' : /2$/.test(role) ? 'p2' : /1$/.test(role) ? 'p1' : '';
+        // A generic parent reference is not an instruction to choose a parent slot.
+        if (!slot) continue;
+        const following = sentence.slice(anchor.index+anchor[0].length);
+        const roleName = following.match(new RegExp(String.raw`^\s*[,–:-]?\s*(?:(?:is|named)\s+)?(`+pastePerson+String.raw`)(?=\s*[,;(]|\s+(?:can|works|is available|at|email|on)\b|[.!?]?\s*$)`,'u'));
+        if (roleName) explicit('f-'+slot+'-name',roleName[1].replace(/\.$/,''),'Named contact in referral');
+        const prefix = sentence.slice(0,anchor.index);
+        const reversedName = prefix.match(new RegExp('^\\s*('+pastePerson+')\\s*[,–-]\\s*$','u'));
+        if (reversedName) explicit('f-'+slot+'-name',reversedName[1],'Named contact in referral');
+        const emails = [...new Set(sentence.match(pasteEmail) || [])];
+        const phones = [...new Set(following.match(pastePhone) || [])];
+        if (emails.length === 1) explicit('f-'+slot+'-email',emails[0],'Contact mentioned with role');
+        if (phones.length === 1) explicit('f-'+slot+'-tel',phones[0],'Contact mentioned with role');
+        if (slot === 'senco') {
+            const days = following.match(/\b(?:works(?: on)?|working days(?: are)?)\s*[:–-]?\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[A-Za-z]*(?:(?:\s+(?:to|and)\s+|\s*[,–-]\s*)(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[A-Za-z]*)*)/i);
+            const time = following.match(/\b(?:best (?:time to contact|contact time)(?: is)?|best reached|available for calls)\s*[:–-]?\s*([^,;.!?]{2,45})/i);
+            if (days) explicit('f-senco-days',days[1],'SENDCo availability in referral');
+            if (time) explicit('f-senco-time',time[1],'SENDCo availability in referral');
+        }
+        if (slot === 'p3' && /social worker|guardian/.test(role)) explicit('f-p3-role',/social worker/.test(role)?'Social worker':'Guardian','Contact role in referral');
+    }
+    return {fields,conflicts,sources};
+}
+let pasteSuggestions = [];
+function resetMagicPreview() {
+    pasteSuggestions = [];
+    byId('magic-paste-review').hidden = true;
+    byId('magic-paste-results').replaceChildren();
+    byId('magic-paste-status').textContent = '';
+}
+function parseMagicPaste() {
+    const text = byId('magic-paste-box').value;
+    resetMagicPreview();
+    const status = byId('magic-paste-status');
+    if (!text.trim()) { status.textContent = 'Paste some referral information first.'; return; }
+    if (text.length > 100000) { status.textContent = 'Paste a shorter section at a time and review each set of suggestions.'; return; }
+    const {fields,conflicts,sources} = extractReferral(text);
+    const results = byId('magic-paste-results'), skipped = [];
+    for (const [id,raw] of fields) {
+        const input = byId(id), label = pasteLabels[id]?.[0];
+        if (!input || !label) continue;
+        if (conflicts.has(id)) { skipped.push(label+' (conflicting values)'); continue; }
+        const value = cleanPasteValue(input,raw);
+        if (!value) { skipped.push(label+' (check format or available choices)'); continue; }
+        if (input.value) {
+            if (input.value !== value) skipped.push(label+' (already filled)');
+            continue;
+        }
+        const item = document.createElement('label'), check = document.createElement('input');
+        const description = document.createElement('span'), heading = document.createElement('strong');
+        const detail = document.createElement('span'), source = document.createElement('small');
+        item.className = 'paste-candidate';
+        check.type = 'checkbox'; check.checked = true;
+        heading.textContent = label;
+        detail.textContent = value;
+        source.textContent = sources.get(id);
+        description.append(heading,detail,source);
+        item.append(check,description); results.append(item);
+        pasteSuggestions.push({id,value,check});
+    }
+    byId('magic-paste-review').hidden = !pasteSuggestions.length;
+    status.textContent = [
+        pasteSuggestions.length ? 'Review '+pasteSuggestions.length+' suggested field(s) below before filling them.' :
+            'No new fields could be suggested. Add a label for information that has no clear context.',
+        skipped.length ? 'Left for manual review: '+skipped.join(', ')+'.' : ''
+    ].filter(Boolean).join(' ');
+}
+function applyMagicPaste() {
+    let count = 0;
+    for (const {id,value,check} of pasteSuggestions) {
+        const field = byId(id);
+        if (!check.checked || field.value) continue;
+        field.value = value;
+        count++;
+    }
+    resetMagicPreview();
+    autoCalculateAge(); updateCaseHeading();
+    byId('magic-paste-status').textContent = count ?
+        'Filled '+count+' field(s). Select Save case to keep the changes.' : 'No fields were changed.';
 }
 
+const labels = {all:'All cases',overdue:'Overdue',soon:'Due in the next 7 days',
+    paperwork:'Questionnaires to chase',drafting:'Drafting',unpaid:'Unpaid invoices'};
+function daysToDeadline(c, today) {
+    const due = parseDate(c.due);
+    return due ? (due - today) / 864e5 : null;
+}
+function statusOf(c, today) {
+    if (c.final) return 'Final sent';
+    if (c.draft) return 'Draft sent';
+    const assessed = parseDate(c.assess);
+    if (!assessed) return 'Awaiting assessment';
+    return assessed > today ? 'Assessment booked' : 'Drafting';
+}
+function questionnaires(c) {
+    return ['School','Parent','Child'].map(label => ({
+        label, sent:c['q'+label+'Sent'], received:c['q'+label+'Recd']
+    }));
+}
+function needsChasing(c) {
+    return !c.final && questionnaires(c).some(item => item.sent && !item.received);
+}
+function nextAction(c, today) {
+    if (c.final) return c.invPaid ? 'Case complete' : c.invSent ? 'Check invoice payment' : c.fee ? 'Send invoice' : 'Case complete';
+    const qs = questionnaires(c);
+    const outstanding = qs.filter(item => item.sent && !item.received);
+    if (outstanding.length) return 'Chase '+outstanding.map(item=>item.label.toLowerCase()).join(' / ')+' response';
+    if (c.draft) return 'Finalise report';
+    const stage = statusOf(c,today);
+    if (stage === 'Drafting') return 'Draft report';
+    if (stage === 'Assessment booked') return 'Prepare for assessment';
+    return 'Arrange assessment';
+}
+function matchesFilter(c,filter,today) {
+    const days = daysToDeadline(c,today);
+    switch(filter) {
+        case 'overdue': return !c.final && days !== null && days < 0;
+        case 'soon': return !c.final && days !== null && days >= 0 && days <= 7;
+        case 'paperwork': return needsChasing(c);
+        case 'drafting': return statusOf(c,today) === 'Drafting';
+        case 'unpaid': return !!c.invSent && !c.invPaid;
+        default: return true;
+    }
+}
+function visibleCases(cases, filter, today) {
+    const search = byId('global-search').value.trim().toLowerCase();
+    return cases.filter(c => matchesFilter(c,filter,today) &&
+        [c.name,c.la,c.school].some(value => (value || '').toLowerCase().includes(search)))
+        .sort((a,b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.name || '').localeCompare(b.name || ''));
+}
+function applyFilter(filter) {
+    currentFilter = filter;
+    handleSearch();
+}
+function handleSearch() {
+    if (currentTab === 'dashboard') renderDashboard();
+    else if (currentTab === 'timeline') renderCalendar(getCases());
+    else renderAllCases();
+}
+function switchTab(tab) {
+    currentTab = tab;
+    for (const name of ['dashboard','timeline','cases']) {
+        byId('tab-'+name).classList.toggle('active',name === tab);
+        byId('tab-'+name).setAttribute('aria-pressed',String(name === tab));
+        byId('view-'+name).classList.toggle('hidden',name !== tab);
+    }
+    byId('case-tools').hidden = tab === 'timeline';
+    handleSearch();
+}
+function generateCaseCardHtml(c, today = todayInUK()) {
+    const days = daysToDeadline(c,today);
+    const date = days === null ? 'No date set' : formatToUK(c.due);
+    const urgency = c.final || days === null ? '' : days < 0 ? 'overdue' : days <= 7 ? 'soon' : '';
+    const countdown = c.final || days === null ? '' :
+        days < 0 ? 'Overdue by '+(-days)+' day'+(days === -1?'':'s') : days === 0 ? 'Due today' : days+' days left';
+    const qs = c.final ? '' : questionnaires(c).filter(q=>q.sent && !q.received)
+        .map(q=>q.label+' response awaited').join(' · ');
+    return `<button type="button" class="case-card case-row ${urgency}" data-case-id="${escapeHTML(c.id)}">
+        <span><strong>${escapeHTML(c.name || 'Unnamed case')}</strong><small>${escapeHTML(c.school || 'School not recorded')}</small></span>
+        <span><strong>${date}</strong><small>${countdown}</small></span>
+        <span><span class="stage-badge">${statusOf(c,today)}</span></span>
+        <span><strong>${nextAction(c,today)}</strong><small>${qs}</small></span>
+        <span class="case-arrow" aria-hidden="true">›</span>
+    </button>`;
+}
+function caseList(cases,today) {
+    return cases.length ? '<div class="case-columns" aria-hidden="true"><span>Child and school</span><span>Report due</span><span>Stage</span><span>Next action</span></div>'+
+        cases.map(c=>generateCaseCardHtml(c,today)).join('') : '<p class="empty-state">No matching cases.</p>';
+}
+function updateCaseFilters() {
+    for (const filter of Object.keys(labels)) {
+        const button = byId('filter-'+filter);
+        button.classList.toggle('active',filter === currentFilter);
+        button.setAttribute('aria-pressed',String(filter === currentFilter));
+    }
+}
 function renderDashboard() {
-    const q = document.getElementById('global-search').value.toLowerCase();
-    let all = getCases().filter(c => c.name?.toLowerCase().includes(q) || c.la?.toLowerCase().includes(q));
-    if(currentFilter === 'paperwork') all = all.filter(c => !c.final && !c.assess);
-    if(currentFilter === 'unpaid') all = all.filter(c => c.final && !c.invPaid);
-    
-    all.sort((a, b) => {
-        if (!a.due) return 1;
-        if (!b.due) return -1;
-        return new Date(a.due) - new Date(b.due);
-    });
-
-    updateWorkloadStats(getCases()); renderCalendar(getCases());
-    document.getElementById('active-dashboard-content').innerHTML = all.filter(c => !c.final).map(c => generateCaseCardHtml(c)).join('');
-    document.getElementById('completed-dashboard-content').innerHTML = all.filter(c=>c.final).length ? `<div class="group-header completed-header">✅ Completed</div>` + all.filter(c=>c.final).map(c=>generateCaseCardHtml(c)).join('') : '';
+    const today = todayInUK(), all = getCases();
+    byId('dashboard-metrics').innerHTML = ['overdue','soon','paperwork'].map(filter=>
+        `<button type="button" class="priority-tile ${filter}" data-case-filter="${filter}" aria-pressed="${currentFilter === filter}">
+            <strong>${all.filter(c=>matchesFilter(c,filter,today)).length}</strong><span>${labels[filter]}</span></button>`).join('');
+    const cases = visibleCases(all,currentFilter,today);
+    const active = cases.filter(c=>!c.final), completed = cases.filter(c=>c.final);
+    byId('active-dashboard-content').innerHTML = caseList(active,today);
+    byId('completed-dashboard-content').innerHTML = completed.length ?
+        '<details class="completed-list" '+(currentFilter === 'unpaid' ? 'open' : '')+'><summary>Completed cases ('+completed.length+')</summary>'+caseList(completed,today)+'</details>' : '';
+    updateCaseFilters();
 }
-
+function groupedCaseList(cases,today) {
+    const grouped = new Map();
+    for (const c of cases) {
+        const la = c.la || 'Other';
+        if (!grouped.has(la)) grouped.set(la,[]);
+        grouped.get(la).push(c);
+    }
+    return [...grouped.keys()].sort().map(la=>
+        '<section class="case-group"><h4 class="list-heading">'+escapeHTML(la)+'</h4>'+caseList(grouped.get(la),today)+'</section>').join('') || caseList([],today);
+}
 function renderAllCases() {
-    const q = document.getElementById('global-search').value.toLowerCase();
-    const all = getCases().filter(c => c.name?.toLowerCase().includes(q) || c.la?.toLowerCase().includes(q));
-    const grouped = {}; all.forEach(c => { const la = c.la || "Other"; if(!grouped[la]) grouped[la] = []; grouped[la].push(c); });
-    let h = ''; Object.keys(grouped).sort().forEach(la => { 
-        grouped[la].sort((a, b) => {
-            if (!a.due) return 1;
-            if (!b.due) return -1;
-            return new Date(a.due) - new Date(b.due);
-        });
-        h += `<div class="group-header">${la}</div>`; grouped[la].forEach(c => h += generateCaseCardHtml(c)); 
-    });
-    document.getElementById('cases-grouped-list').innerHTML = h;
+    const today = todayInUK();
+    const cases = visibleCases(getCases(),currentFilter,today);
+    const active = cases.filter(c=>!c.final), completed = cases.filter(c=>c.final);
+    byId('cases-grouped-list').innerHTML =
+        '<section><h3 class="list-heading">Active cases</h3>'+groupedCaseList(active,today)+'</section>'+
+        (completed.length ? '<section><h3 class="list-heading">Completed cases</h3>'+groupedCaseList(completed,today)+'</section>' : '');
+    updateCaseFilters();
+}
+function updateCaseHeading() {
+    byId('case-title').textContent = byId('f-name').value.trim() || 'New case';
+    const due = byId('f-due').value;
+    byId('case-summary').textContent = [byId('f-school').value.trim(),due ? 'Report due '+formatToUK(due) : 'Report due date not set']
+        .filter(Boolean).join(' · ');
 }
 
 function openSettings() { 
@@ -553,16 +1214,17 @@ function openSettings() {
     document.getElementById('settings-modal').classList.remove('hidden'); 
 }
 
-function saveSettings() { 
-    localStorage.setItem(DB_NAME + '_sets', JSON.stringify({ las: document.getElementById('set-las').value })); 
+async function saveSettings() {
+    if (!await saveVault({...vaultData,settings:{las:byId('set-las').value}})) return; 
     closeModal('settings-modal'); handleSearch();
 }
 
 function openCaseForm(id) {
     const s = getSettings(); 
-    document.getElementById('f-la').innerHTML = '<option value="">Select...</option>' + s.las.split(',').map(i => `<option>${i.trim()}</option>`).join('');
+    document.getElementById('f-la').innerHTML = '<option value="">Select...</option>' + s.las.split(',').map(i => `<option>${escapeHTML(i.trim())}</option>`).join('');
     if(id) {
         const c = getCases().find(x => x.id === id);
+        if (!c) return;
         document.getElementById('f-id').value = c.id;
         document.getElementById('f-name').value = c.name || '';
         document.getElementById('f-dob').value = c.dob || '';
@@ -601,23 +1263,32 @@ function openCaseForm(id) {
         document.getElementById('f-diagnosis').value = c.diagnosis || '';
         document.getElementById('last-mod-display').innerText = c.lastModified ? `Last Modified: ${c.lastModified}` : '';
         
+        for (const [field,key] of Object.entries(addedContactFields)) byId(field).value = c[key] || '';
         const ehcNeeds = c.ehcNeeds || [];
         document.querySelectorAll('input[name="ehc_need"]').forEach(cb => { cb.checked = ehcNeeds.includes(cb.value); });
-        currentLogs = c.logs || [];
-        autoCalculateAge();
+        currentLogs = structuredClone(c.logs || []);
+
     } else {
         document.getElementById('f-id').value = '';
         document.getElementById('last-mod-display').innerText = '';
-        document.querySelectorAll('#case-modal input, #case-modal select, #case-modal textarea').forEach(i => i.value = '');
+        document.querySelectorAll('#case-modal input:not([type=checkbox]), #case-modal select, #case-modal textarea').forEach(i => i.value = '');
         document.querySelectorAll('input[name="ehc_need"]').forEach(cb => cb.checked = false);
         currentLogs = [];
     }
-    renderLogs(); document.getElementById('case-modal').classList.remove('hidden');
+    byId('magic-paste-box').value = '';
+    resetMagicPreview();
+    byId('magic-paste-panel').open = false;
+    updateCaseHeading(); autoCalculateAge(); renderLogs();
+    byId('case-modal').classList.remove('hidden');
+    byId('case-modal').scrollTop = 0;
 }
 
-function saveCase() {
-    const cases = getCases(), id = document.getElementById('f-id').value || 'id' + Date.now();
-    const nowGMT = getNowGMT();
+async function saveCase() {
+    const cases = [...getCases()], id = document.getElementById('f-id').value || 'id' + Date.now();
+    const nowGMT = new Date();
+    const pendingLog = byId('log-new-text').value.trim();
+    const logs = pendingLog ?
+        [{timestamp:formatFullTimestampUK(nowGMT),content:pendingLog},...currentLogs] : [...currentLogs];
     const data = {
         id, name: document.getElementById('f-name').value, dob: document.getElementById('f-dob').value,
         year: document.getElementById('f-year').value, gender: document.getElementById('f-gender').value,
@@ -637,19 +1308,28 @@ function saveCase() {
         invSent: document.getElementById('f-inv-sent').value, invPaid: document.getElementById('f-inv-paid').value,
         fee: document.getElementById('f-fee').value, diagnosis: document.getElementById('f-diagnosis').value,
         ehcNeeds: Array.from(document.querySelectorAll('input[name="ehc_need"]:checked')).map(cb => cb.value),
-        logs: currentLogs,
+        logs,
         lastModified: formatFullTimestampUK(nowGMT)
     };
+    for (const [field,key] of Object.entries(addedContactFields)) data[key] = byId(field).value;
     const idx = cases.findIndex(x => x.id === id); if(idx > -1) cases[idx] = data; else cases.push(data);
-    localStorage.setItem(DB_NAME + '_data', JSON.stringify(cases)); closeModal('case-modal'); handleSearch();
+    if (await saveVault({...vaultData,cases})) {
+        byId('log-new-text').value = '';
+        backupFullSystem('Case saved.');
+        closeModal('case-modal'); handleSearch();
+    }
 }
 
-function deleteCase() { if(confirm("Delete?")) { const cs = getCases().filter(x => x.id !== document.getElementById('f-id').value); localStorage.setItem(DB_NAME + '_data', JSON.stringify(cs)); closeModal('case-modal'); handleSearch(); } }
+async function deleteCase() {
+    if (!confirm('Delete?')) return;
+    const cases = getCases().filter(x => x.id !== byId('f-id').value);
+    if (await saveVault({...vaultData,cases})) { closeModal('case-modal'); handleSearch(); }
+}
 
 function addLogEntry() { 
     const t = document.getElementById('log-new-text').value.trim(); 
     if(t) { 
-        const now = getNowGMT();
+        const now = new Date();
         const ts = formatFullTimestampUK(now);
         currentLogs.unshift({ timestamp: ts, content: t }); 
         document.getElementById('log-new-text').value = ''; 
@@ -658,14 +1338,22 @@ function addLogEntry() {
 }
 
 function editLogEntry(index) { const nt = prompt("Edit log entry:", currentLogs[index].content); if (nt !== null) { currentLogs[index].content = nt; renderLogs(); } }
-function renderLogs() { document.getElementById('log-list').innerHTML = currentLogs.map((l, i) => `<div class="log-entry"><div class="log-meta"><span>${l.timestamp}</span><button class="btn-edit-log" onclick="editLogEntry(${i})">Edit</button></div><div class="log-text">${l.content}</div></div>`).join(''); }
+function renderLogs() { document.getElementById('log-list').innerHTML = currentLogs.map((l, i) => `<div class="log-entry"><div class="log-meta"><span>${escapeHTML(l.timestamp)}</span><button class="btn-edit-log" onclick="editLogEntry(${i})">Edit</button></div><div class="log-text">${escapeHTML(l.content)}</div></div>`).join(''); }
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-function moveCalendar(d) { calendarOffset += d; renderDashboard(); }
+function moveCalendar(d) { calendarOffset += d; handleSearch(); }
 
 function renderCalendar(cases) {
     const cont = document.getElementById('calendar-body'); cont.innerHTML = '';
-    const today = getNowGMT(); today.setUTCHours(0,0,0,0);
+    const today = todayInUK();
+    const overdue = cases.filter(c => { const due = parseDate(c.due); return !c.final && due && due < today; })
+        .sort((a,b) => a.due.localeCompare(b.due));
+    const panel = byId('overdue-panel');
+    panel.hidden = overdue.length === 0;
+    panel.innerHTML = overdue.length ? '<h3>Overdue reports</h3><ul>' + overdue.map(c =>
+        `<li><button type="button" class="btn btn-danger" data-case-id="${escapeHTML(c.id)}">${escapeHTML(c.name)} · ${formatToUK(c.due)}</button></li>`).join('') + '</ul>' : '';
     const start = new Date(today); start.setUTCDate(start.getUTCDate() + calendarOffset);
+    const end = new Date(start); end.setUTCDate(end.getUTCDate() + 59);
+    byId('timeline-range').textContent = formatToUK(start.toISOString().slice(0,10))+' to '+formatToUK(end.toISOString().slice(0,10));
     for (let i = 0; i < 60; i++) {
         const d = new Date(start); d.setUTCDate(d.getUTCDate() + i); 
         const ds = d.toISOString().split('T')[0];
@@ -673,25 +1361,146 @@ function renderCalendar(cases) {
             const dueDate = new Date(c.due + 'T00:00:00Z');
             const diff = Math.ceil((dueDate - today) / 864e5);
             let colorClass = 'event-normal'; if (diff < 0) colorClass = 'event-critical'; else if (diff <= 7) colorClass = 'event-warning';
-            ev += `<div class="calendar-event ${colorClass}" onclick="event.stopPropagation(); openCaseForm('${c.id}')">${c.name}</div>`;
+            ev += `<button type="button" class="calendar-event ${colorClass}" data-case-id="${escapeHTML(c.id)}">${escapeHTML(c.name || 'Unnamed case')}</button>`;
         });
         cont.innerHTML += `<div class="calendar-day ${today.toISOString().split('T')[0] === ds ? 'today' : ''}"><strong>${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}</strong>${ev}</div>`;
     }
 }
 
-function backupFullSystem() {
-    const data = { cases: getCases(), settings: getSettings() };
-    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `EP_Manager_Backup.json`; a.click();
+function downloadFile(blob, filename) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
 }
-function triggerRestore() { document.getElementById('restore-input').click(); }
-function restoreFullSystem(e) {
-    const reader = new FileReader(); reader.onload = (ev) => {
-        const data = JSON.parse(ev.target.result);
-        if(data.cases) localStorage.setItem(DB_NAME + '_data', JSON.stringify(data.cases));
-        if(data.settings) localStorage.setItem(DB_NAME + '_sets', JSON.stringify(data.settings));
-        location.reload();
-    }; reader.readAsText(e.target.files[0]);
+let backupUrl;
+function showJsonStatus(message) {
+    byId('json-feedback').hidden = false;
+    byId('json-status').textContent = message;
+}
+function clearJsonDownload() {
+    const link = byId('json-download');
+    link.hidden = true;
+    link.removeAttribute('href');
+    if (backupUrl) URL.revokeObjectURL(backupUrl);
+    backupUrl = undefined;
+}
+function backupFullSystem(prefix = '') {
+    if (writing || localStorage.getItem(VAULT) !== expectedVault) {
+        clearJsonDownload();
+        showJsonStatus([prefix,'Wait for the current save or reload before exporting.'].filter(Boolean).join(' '));
+        return;
+    }
+    clearJsonDownload();
+    try {
+        const link = byId('json-download');
+        const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+        backupUrl = URL.createObjectURL(new Blob([expectedVault],{type:'application/json'}));
+        link.href = backupUrl;
+        link.download = 'EP_Manager_Encrypted_Backup_'+stamp+'.json';
+        link.hidden = false;
+        link.click();
+        showJsonStatus([prefix,'Encrypted JSON download requested for all '+getCases().length+' case(s) and their activity logs.'].filter(Boolean).join(' '));
+    } catch {
+        showJsonStatus([prefix,'The download could not start. Try Save JSON again.'].filter(Boolean).join(' '));
+    }
+}
+function triggerRestore() { byId('restore-input').click(); }
+async function replaceRecords(data) {
+    if (!confirm(`Replace the current records with ${data.cases.length} case(s) from this backup?`)) return false;
+    if (!await saveVault(data)) return false;
+    clearJsonDownload();
+    showJsonStatus('JSON backup imported.');
+    closeModal('settings-modal'); handleSearch();
+    alert('Backup restored and encrypted with your current case PIN.');
+    return true;
+}
+async function restoreFullSystem(event) {
+    const [file] = event.target.files;
+    if (!file) return;
+    event.target.value = '';
+    try {
+        const text = await file.text(), data = JSON.parse(text);
+        if (data?.format !== 'ep-case-manager-vault') {
+            await replaceRecords(validateRecords(data));
+            return;
+        }
+        const envelope = readEnvelope(text), dialog = byId('restore-dialog'), form = byId('restore-form');
+        form.reset();
+        byId('restore-status').textContent = '';
+        const usesPin = envelope.version === 2, input = byId('restore-password');
+        byId('restore-credential-label').textContent = usesPin ? 'Backup PIN' : 'Original backup password';
+        input.inputMode = usesPin ? 'numeric' : 'text';
+        if (usesPin) { input.pattern = '[0-9]{4}'; input.maxLength = 4; }
+        else { input.removeAttribute('pattern'); input.removeAttribute('maxlength'); }
+        form.onsubmit = async submission => {
+            submission.preventDefault();
+            const button = byId('restore-submit');
+            if (button.disabled) return;
+            if (usesPin && !/^[0-9]{4}$/.test(input.value)) {
+                byId('restore-status').textContent = 'Enter the four-digit backup PIN.'; return;
+            }
+            button.disabled = true;
+            try {
+                const key = await deriveKey(input.value,envelope.salt);
+                const restored = await decryptRecords(envelope,key);
+                if (dialog.open && await replaceRecords(restored)) dialog.close();
+            } catch { byId('restore-status').textContent = 'Could not unlock this backup. Check its original '+(usesPin ? 'PIN.' : 'password.'); }
+            finally { input.value = ''; button.disabled = false; }
+        };
+        dialog.onclose = () => { form.reset(); form.onsubmit = null; };
+        dialog.showModal();
+    } catch { alert('This file is not a readable EP Case Manager backup. Your records were kept.'); }
+}
+
+const crcTable=Array.from({length:256},(_,byte)=>{
+  let crc=byte;
+  for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  return crc>>>0;
+});
+function crc32(bytes){
+  let value=0xffffffff;
+  for(const byte of bytes)value=(value>>>8)^crcTable[(value^byte)&255];
+  return (value^0xffffffff)>>>0;
+}
+function zipHeaders(length,values){
+  const bytes=new Uint8Array(length),view=new DataView(bytes.buffer);
+  for(const [offset,value,size] of values){
+    if(size===4)view.setUint32(offset,value,true);else view.setUint16(offset,value,true);
+  }
+  return bytes;
+}
+function spreadsheetArchive(entries){
+  const files=[],index=[];
+  const zipDate=0x21;
+  let offset=0,indexSize=0;
+  for(const [filename,bytes] of entries){
+    const name=utf8.encode(filename),crc=crc32(bytes),size=bytes.length;
+    const local=zipHeaders(30,[[0,0x04034b50,4],[4,20],[12,zipDate],[14,crc,4],[18,size,4],[22,size,4],[26,name.length]]);
+    const central=zipHeaders(46,[[0,0x02014b50,4],[4,20],[6,20],[14,zipDate],[16,crc,4],[20,size,4],[24,size,4],[28,name.length],[42,offset,4]]);
+    files.push(local,name,bytes);index.push(central,name);
+    offset+=local.length+name.length+size;indexSize+=central.length+name.length;
+  }
+  const end=zipHeaders(22,[[0,0x06054b50,4],[8,entries.length],[10,entries.length],[12,indexSize,4],[16,offset,4]]);
+  return new Blob([...files,...index,end],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function makeSpreadsheet(records) {
+    const headers = Object.keys(records[0] || {'Child Name':'',DOB:'',Year:'',School:'',LA:''});
+    const rows = [headers,...records.map(record => headers.map(header => record[header]))];
+    const xml = rows.map(row => '<row>'+row.map(value => '<c t="inlineStr"><is><t xml:space="preserve">'+
+        escapeHTML(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'')+
+        '</t></is></c>').join('')+'</row>').join('');
+    const sheetNs = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    const officeNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const packageNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
+    return spreadsheetArchive(Object.entries({
+        '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        '_rels/.rels':`<Relationships xmlns="${packageNs}"><Relationship Id="rId1" Type="${officeNs}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+        'xl/workbook.xml':`<workbook xmlns="${sheetNs}" xmlns:r="${officeNs}"><sheets><sheet name="Cases" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels':`<Relationships xmlns="${packageNs}"><Relationship Id="rId1" Type="${officeNs}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+        'xl/worksheets/sheet1.xml':`<worksheet xmlns="${sheetNs}"><sheetData>${xml}</sheetData></worksheet>`
+    }).map(([name,text]) => [name,utf8.encode(text)]));
 }
 
 function exportToExcel() {
@@ -717,17 +1526,28 @@ function exportToExcel() {
         "Fee": c.fee, 
         "Paid": formatToUK(c.invPaid)
     }));
-    const ws = XLSX.utils.json_to_sheet(sheetData);
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Cases");
-    XLSX.writeFile(wb, "EP_Case_Export.xlsx");
+    downloadFile(makeSpreadsheet(sheetData),"EP_Case_Export.xlsx");
 }
 
 function clearCaseRecord() { if(confirm("Clear current form?")) {
-    document.querySelectorAll('#case-modal input, #case-modal select, #case-modal textarea').forEach(i => i.value = '');
+    document.querySelectorAll('#case-modal input:not([type=checkbox]), #case-modal select, #case-modal textarea').forEach(i => i.value = '');
     document.querySelectorAll('input[name="ehc_need"]').forEach(cb => cb.checked = false);
+    resetMagicPreview();
+    updateCaseHeading(); autoCalculateAge();
 }}
 
-renderDashboard();
+document.addEventListener('click',event => {
+    const filter = event.target.closest('[data-case-filter]');
+    if (filter) applyFilter(filter.dataset.caseFilter);
+    const menu = document.querySelector('.file-menu');
+    if (menu.open && (!menu.contains(event.target) || event.target.closest('.file-menu-panel button'))) menu.open = false;
+    const card = event.target.closest('[data-case-id]');
+    if (card) openCaseForm(card.dataset.caseId);
+});
+for (const id of ['f-name','f-school','f-due']) byId(id).addEventListener('input',updateCaseHeading);
+byId('magic-paste-box').addEventListener('input',resetMagicPreview);
+renderPasteGuide();
+showGate();
 </script>
 </body>
 </html>
